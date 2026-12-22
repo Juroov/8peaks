@@ -1,26 +1,163 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --obsidian: #0c0e12;          /* Primary dark stage & hero ground */
+  --slate-deep: #15181e;        /* Elevated dark bands & cards */
+  --slate-surface: #1e232b;     /* Controls, spec cards, subtle borders */
+  --slate-line: #2c333f;        /* 1px architectural hairlines */
+
+  --concrete-light: #f2f1ee;    /* Light cutaway stage ground */
+  --concrete-mid: #d8d6d0;      /* Subtle architectural dividers on light */
+
+  --safety: #ff6b2b;            /* High-vis construction orange (accent + footer ground) */
+  --safety-hover: #ff7e47;
+  --amber: #e8c988;             /* Warm dusk brass pill CTA & telemetry highlights */
+  --amber-hover: #f2d8a0;
+
+  --ink-light: #f5f6f7;         /* 18.2:1 on --obsidian */
+  --ink-light-muted: #9ba3b0;   /* 7.1:1 on --obsidian */
+  --ink-dark: #121418;          /* 17.5:1 on --concrete-light; 6.7:1 on --safety */
+  --ink-dark-muted: #4e5561;    /* 7.0:1 on --concrete-light */
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-obsidian: var(--obsidian);
+  --color-slate-deep: var(--slate-deep);
+  --color-slate-surface: var(--slate-surface);
+  --color-slate-line: var(--slate-line);
+  --color-concrete-light: var(--concrete-light);
+  --color-concrete-mid: var(--concrete-mid);
+  --color-safety: var(--safety);
+  --color-safety-hover: var(--safety-hover);
+  --color-amber: var(--amber);
+  --color-amber-hover: var(--amber-hover);
+  --color-ink-light: var(--ink-light);
+  --color-ink-light-muted: var(--ink-light-muted);
+  --color-ink-dark: var(--ink-dark);
+  --color-ink-dark-muted: var(--ink-dark-muted);
+
+  --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html {
+  background-color: var(--obsidian);
+  color: var(--ink-light);
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--obsidian);
+  color: var(--ink-light);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--amber);
+  color: var(--ink-dark);
+}
+
+[data-surface="safety"] ::selection {
+  background-color: var(--ink-dark);
+  color: var(--safety);
+}
+
+/* Visible keyboard focus rings */
+:focus-visible {
+  outline: 2px solid var(--safety);
+  outline-offset: 2px;
+}
+
+[data-surface="safety"] :focus-visible {
+  outline-color: var(--ink-dark);
+}
+
+/* Architectural range slider */
+input[type="range"].range-architectural {
+  --range-track: var(--slate-line);
+  --range-thumb: var(--safety);
+  --range-thumb-ring: var(--obsidian);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].range-architectural--light {
+  --range-track: var(--concrete-mid);
+  --range-thumb: var(--ink-dark);
+  --range-thumb-ring: var(--concrete-light);
+}
+
+input[type="range"].range-architectural::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--range-track);
+  border-radius: 9999px;
+}
+
+input[type="range"].range-architectural::-moz-range-track {
+  height: 2px;
+  background: var(--range-track);
+  border-radius: 9999px;
+}
+
+input[type="range"].range-architectural::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background: var(--range-thumb);
+  border: 2px solid var(--range-thumb-ring);
+  box-shadow: 0 0 0 1px var(--range-thumb);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
+}
+
+input[type="range"].range-architectural::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--range-thumb);
+  border: 2px solid var(--range-thumb-ring);
+  box-shadow: 0 0 0 1px var(--range-thumb);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
+}
+
+input[type="range"].range-architectural:hover::-webkit-slider-thumb,
+input[type="range"].range-architectural:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.18);
+  background: var(--safety-hover);
+}
+
+input[type="range"].range-architectural:hover::-moz-range-thumb,
+input[type="range"].range-architectural:focus-visible::-moz-range-thumb {
+  transform: scale(1.18);
+  background: var(--safety-hover);
+}
+
+input[type="range"].range-architectural--light:hover::-webkit-slider-thumb,
+input[type="range"].range-architectural--light:focus-visible::-webkit-slider-thumb {
+  background: var(--safety);
+  box-shadow: 0 0 0 1px var(--ink-dark);
+}
+
+input[type="range"].range-architectural--light:hover::-moz-range-thumb,
+input[type="range"].range-architectural--light:focus-visible::-moz-range-thumb {
+  background: var(--safety);
+  box-shadow: 0 0 0 1px var(--ink-dark);
 }
