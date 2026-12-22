@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { COMPANY, LEADERSHIP } from "@/lib/companyData";
 
 const WORDMARK = ["8", "P", "E", "A", "K", "S"] as const;
 
@@ -128,15 +129,20 @@ export function BrutalistFooter() {
     >
       <div className="mx-auto max-w-7xl px-4 pb-10 pt-14 sm:px-6 lg:px-8 lg:pt-20">
         <div className="flex flex-col justify-between gap-6 border-b border-ink-dark/30 pb-10 lg:flex-row lg:items-end">
-          <p className="max-w-[34ch] font-sans text-lg font-semibold leading-[1.35] text-ink-dark sm:text-xl">
-            A structural builder that owns its cranes, crews, and concrete
-            batching.
-          </p>
+          <div className="space-y-2">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-ink-dark">
+              {COMPANY.name}
+            </p>
+            <p className="max-w-[44ch] font-sans text-lg font-semibold leading-[1.35] text-ink-dark sm:text-xl">
+              Built for field execution — Civil Works, Building Construction
+              &amp; Solar PV across the Philippines.
+            </p>
+          </div>
           <a
             href="#contact"
             className="inline-flex w-fit items-center gap-2 border-2 border-ink-dark px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.14em] text-ink-dark transition-colors hover:bg-ink-dark hover:text-safety"
           >
-            Start a Commission
+            Request Site Quote
             <span aria-hidden="true">↗</span>
           </a>
         </div>
@@ -162,33 +168,30 @@ export function BrutalistFooter() {
         <div className="grid grid-cols-1 gap-8 border-t border-ink-dark/30 pt-8 sm:grid-cols-3">
           <div>
             <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-dark">
-              Yards &amp; Offices
+              Project Footprint · {COMPANY.country}
             </h3>
             <ul className="mt-3 space-y-2 font-sans text-sm font-medium text-ink-dark">
               <li>
-                Denver HQ{" "}
-                <span className="font-mono text-xs font-normal tabular-nums">
-                  · 39.75°N 104.99°W
+                Luzon{" "}
+                <span className="font-mono text-xs font-normal">
+                  · Bulacan, Cavite, Isabela, Nueva Ecija
                 </span>
               </li>
               <li>
-                Seattle Fabrication Yard{" "}
-                <span className="font-mono text-xs font-normal tabular-nums">
-                  · Pier 18
+                Mindanao{" "}
+                <span className="font-mono text-xs font-normal">
+                  · Davao del Sur, Cotabato
                 </span>
               </li>
-              <li>
-                Salt Lake Batch Plant{" "}
-                <span className="font-mono text-xs font-normal tabular-nums">
-                  · 65 MPa Silo
-                </span>
+              <li className="font-mono text-xs font-medium tabular-nums">
+                DTI BN {COMPANY.dtiNumber} · {COMPANY.dtiScope} Scope
               </li>
             </ul>
           </div>
 
           <div>
             <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-dark">
-              Sections
+              Navigation
             </h3>
             <ul className="mt-3 space-y-2 font-sans text-sm font-semibold text-ink-dark">
               <li>
@@ -196,7 +199,7 @@ export function BrutalistFooter() {
                   href="#timelapse"
                   className="underline-offset-4 hover:underline"
                 >
-                  Tower Timelapse
+                  Timelapse
                 </a>
               </li>
               <li>
@@ -209,18 +212,26 @@ export function BrutalistFooter() {
               </li>
               <li>
                 <a
-                  href="#craft"
+                  href="#services"
                   className="underline-offset-4 hover:underline"
                 >
-                  Field Craft &amp; Concrete
+                  Capabilities &amp; Portfolio
                 </a>
               </li>
               <li>
                 <a
-                  href="mailto:builds@8peaks.build"
-                  className="font-mono text-xs font-medium underline underline-offset-4"
+                  href="#timeline"
+                  className="underline-offset-4 hover:underline"
                 >
-                  builds@8peaks.build
+                  Project Comparisons
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#craft"
+                  className="underline-offset-4 hover:underline"
+                >
+                  Field Craft
                 </a>
               </li>
             </ul>
@@ -228,19 +239,26 @@ export function BrutalistFooter() {
 
           <div>
             <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-dark">
-              Safety &amp; Compliance
+              Leadership &amp; Registration
             </h3>
-            <ul className="mt-3 space-y-2 font-mono text-xs font-medium tabular-nums text-ink-dark">
-              <li>ISO 9001 / ISO 45001 Certified</li>
-              <li>OSHA VPP Star Participant</li>
-              <li>EMR 0.62 · Zero Lost-Time Target</li>
-              <li>ACI 318 · AISC 360 Structural Spec</li>
+            <ul className="mt-3 space-y-2 font-sans text-sm font-medium text-ink-dark">
+              {LEADERSHIP.map((member) => (
+                <li key={member.initials}>
+                  {member.name}{" "}
+                  <span className="font-mono text-[11px] font-normal uppercase">
+                    · {member.role}
+                  </span>
+                </li>
+              ))}
+              <li className="pt-1 font-mono text-[11px] font-medium tabular-nums">
+                Valid {COMPANY.dtiValidity}
+              </li>
             </ul>
           </div>
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-ink-dark/30 pt-6 font-mono text-xs font-medium text-ink-dark">
-          <p>© 2026 8Peaks Construction Group</p>
+          <p>© 2026 {COMPANY.name}</p>
           <a
             href="#timelapse"
             className="uppercase tracking-[0.14em] underline-offset-4 hover:underline"

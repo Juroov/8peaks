@@ -38,36 +38,36 @@ interface PhaseCopy {
 const PHASES: readonly PhaseCopy[] = [
   {
     index: "01",
-    label: "Bedrock & Excavation",
-    shortLabel: "Excavation",
-    targetProgress: 0.2,
-    title: "Bedrock & Excavation",
-    note: "Secant retaining walls, 20 drilled caissons, and structural mudslab anchored 14m below grade.",
+    label: "Civil, PCCP & Grouting",
+    shortLabel: "Civil",
+    targetProgress: 0.22,
+    title: "Civil, PCCP & Grouting",
+    note: "Subbase compaction, PCCP roadway & drainage gutter, HDPE trenching, and grouted foundation posts.",
   },
   {
     index: "02",
-    label: "Core & Twin Cranes",
-    shortLabel: "Core & Cranes",
+    label: "RC Frame & Masonry",
+    shortLabel: "Building",
     targetProgress: 0.44,
-    title: "Core & Twin Cranes",
-    note: "Slip-formed shear core leads composite steel plates while dual climbing cranes hoist 28 decks.",
+    title: "RC Frame & Masonry",
+    note: "Reinforced-concrete framing, rebar cages, metal-deck slabs, CHB masonry, and structural hoisting.",
   },
   {
     index: "03",
-    label: "Curtain Wall & Envelope",
-    shortLabel: "Envelope",
-    targetProgress: 0.67,
-    title: "Curtain Wall & Envelope",
-    note: "Triple-glazed low-iron panels and warm anodized mullions seal the facade floor by floor.",
+    label: "Rooftop & MSPV Solar PV",
+    shortLabel: "Solar PV",
+    targetProgress: 0.68,
+    title: "Rooftop & MSPV Solar PV",
+    note: "Galvanized MSPV mounting structures, bracing alignment, rooftop PV rails, and DC conduit termination.",
   },
   {
     index: "04",
-    label: "Dusk Commissioning",
-    shortLabel: "Commissioning",
+    label: "Commissioned Nationwide",
+    shortLabel: "National",
     targetProgress: 0.96,
-    title: "ONE UNBROKEN BUILD.",
-    serifBeat: "Zero handoffs.",
-    note: "Cranes retracted, systems balanced, and parapet beacon lit — 28 stories delivered as one team.",
+    title: "BUILT FOR FIELD EXECUTION.",
+    serifBeat: "Civil, building & solar — nationwide.",
+    note: "DTI BN No. 7604551 · National Scope — active crews delivering across Luzon and Mindanao.",
   },
 ];
 
@@ -94,6 +94,8 @@ export function TimelapseSection() {
   const progressRef = useRef<number>(0);
   const stencilRef = useRef<HTMLDivElement | null>(null);
   const stencilCueRef = useRef<HTMLDivElement | null>(null);
+  const leftHudRef = useRef<HTMLDivElement | null>(null);
+  const rightHudRef = useRef<HTMLDivElement | null>(null);
   const railFillRef = useRef<HTMLDivElement | null>(null);
 
   const reducedMotion = useSyncExternalStore(
@@ -104,8 +106,8 @@ export function TimelapseSection() {
 
   const [telemetry, setTelemetry] = useState<TimelapseTelemetry>({
     phase: 0,
-    day: 1,
-    elevationLabel: "-14M",
+    day: 0,
+    elevationLabel: "CIVIL",
   });
   const [syncVersion, setSyncVersion] = useState(0);
 
@@ -133,10 +135,9 @@ export function TimelapseSection() {
 
     // Update stencil mask transform directly via DOM (zero React re-renders per frame)
     if (stencilRef.current && !reducedMotion) {
-      const stencilT = clamp01(p / 0.125);
-      // Scale exponentially so the giant knockout letterforms sweep cleanly past viewport edges
-      const scale = 1 + Math.pow(stencilT, 1.85) * 14.5;
-      const opacity = stencilT >= 0.99 ? 0 : 1 - Math.pow(stencilT, 3.2);
+      const stencilT = clamp01(p / 0.12);
+      const scale = 1 + Math.pow(stencilT, 1.85) * 16.5;
+      const opacity = stencilT >= 0.99 ? 0 : 1 - Math.pow(stencilT, 3.0);
       stencilRef.current.style.transform = `scale(${scale.toFixed(4)})`;
       stencilRef.current.style.opacity = opacity.toFixed(4);
       stencilRef.current.style.visibility = opacity <= 0.005 ? "hidden" : "visible";
@@ -146,6 +147,25 @@ export function TimelapseSection() {
       const cueOpacity = clamp01(1 - p / 0.045);
       stencilCueRef.current.style.opacity = cueOpacity.toFixed(3);
       stencilCueRef.current.style.visibility = cueOpacity <= 0.01 ? "hidden" : "visible";
+    }
+
+    // Keep phase HUD & counter hidden behind the stencil at scroll 0; reveal smoothly after p > 0.09
+    const hudOpacity = reducedMotion ? 1 : clamp01((p - 0.09) / 0.06);
+    const hudVisible = hudOpacity > 0.01;
+    const hudTranslate = reducedMotion ? 0 : (1 - hudOpacity) * 14;
+
+    if (leftHudRef.current) {
+      leftHudRef.current.style.opacity = hudOpacity.toFixed(3);
+      leftHudRef.current.style.visibility = hudVisible ? "visible" : "hidden";
+      leftHudRef.current.style.transform = `translate3d(0, ${hudTranslate.toFixed(2)}px, 0)`;
+      leftHudRef.current.style.pointerEvents = hudOpacity > 0.35 ? "auto" : "none";
+    }
+
+    if (rightHudRef.current) {
+      rightHudRef.current.style.opacity = hudOpacity.toFixed(3);
+      rightHudRef.current.style.visibility = hudVisible ? "visible" : "hidden";
+      rightHudRef.current.style.transform = `translate3d(0, ${hudTranslate.toFixed(2)}px, 0)`;
+      rightHudRef.current.style.pointerEvents = hudOpacity > 0.35 ? "auto" : "none";
     }
 
     if (railFillRef.current) {
@@ -197,7 +217,7 @@ export function TimelapseSection() {
       className="relative h-[500vh] bg-obsidian text-ink-light"
     >
       <div className="sticky top-0 h-dvh w-full overflow-hidden bg-obsidian">
-        {/* Full-bleed live 3D scroll-driven tower timelapse */}
+        {/* Full-bleed live 3D scroll-driven timelapse */}
         <TowerTimelapseCanvas
           progressRef={progressRef}
           reducedMotion={reducedMotion}
@@ -219,9 +239,15 @@ export function TimelapseSection() {
           className="pointer-events-none absolute inset-y-0 right-0 w-[34vw] min-w-[200px] bg-gradient-to-l from-obsidian/65 via-obsidian/20 to-transparent"
         />
 
-        {/* Semantic accessible hero heading visible cleanly alongside phase readout */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col justify-end gap-5 px-5 pb-7 sm:px-8 sm:pb-10 lg:flex-row lg:items-end lg:justify-between lg:px-12 lg:pb-12">
-          {/* Bottom-left active phase callout */}
+        {/* Bottom-left phase callout & mobile stepper (hidden behind stencil until p > 0.09) */}
+        <div
+          ref={leftHudRef}
+          style={{
+            opacity: reducedMotion ? 1 : 0,
+            visibility: reducedMotion ? "visible" : "hidden",
+          }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col justify-end gap-5 px-5 pb-7 transition-none sm:px-8 sm:pb-10 lg:flex-row lg:items-end lg:justify-between lg:px-12 lg:pb-12"
+        >
           <div className="max-w-xl">
             <div className="mb-3 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-safety">
               <span className="inline-block h-px w-6 bg-safety" aria-hidden="true" />
@@ -232,11 +258,11 @@ export function TimelapseSection() {
 
             <h1
               id="timelapse-heading"
-              className="font-display text-[clamp(2.4rem,6vw,5.1rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-ink-light"
+              className="font-display text-[clamp(2.35rem,5.8vw,4.9rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-ink-light"
             >
               {activePhase.title}
               {activePhase.serifBeat ? (
-                <span className="ml-2 block font-serif text-[0.78em] font-normal normal-case italic tracking-normal text-amber sm:inline sm:ml-3">
+                <span className="mt-1 block font-serif text-[0.7em] font-normal normal-case italic tracking-normal text-amber sm:mt-1.5">
                   {activePhase.serifBeat}
                 </span>
               ) : null}
@@ -247,10 +273,10 @@ export function TimelapseSection() {
             </p>
           </div>
 
-          {/* Bottom-right mobile phase stepper (desktop uses mid-right rail) */}
+          {/* Bottom-right mobile phase stepper */}
           <nav
-            aria-label="Timelapse build phases"
-            className="pointer-events-auto flex flex-wrap items-center gap-2 lg:hidden"
+            aria-label="Timelapse execution phases"
+            className="flex flex-wrap items-center gap-2 lg:hidden"
           >
             {PHASES.map((phase, idx) => {
               const isActive = telemetry.phase === idx;
@@ -274,25 +300,32 @@ export function TimelapseSection() {
           </nav>
         </div>
 
-        {/* Mid-right oversized tabular telemetry counter & 4-station desktop phase rail */}
-        <div className="pointer-events-none absolute right-5 top-24 z-20 flex flex-col items-end text-right sm:right-8 sm:top-28 lg:right-12 lg:top-1/2 lg:-translate-y-1/2">
+        {/* Mid-right tabular completion counter & 4-station desktop phase rail (hidden behind stencil until p > 0.09) */}
+        <div
+          ref={rightHudRef}
+          style={{
+            opacity: reducedMotion ? 1 : 0,
+            visibility: reducedMotion ? "visible" : "hidden",
+          }}
+          className="pointer-events-none absolute right-5 top-24 z-20 flex flex-col items-end text-right sm:right-8 sm:top-28 lg:right-12 lg:top-1/2 lg:-translate-y-1/2"
+        >
           <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-light-muted">
-            Site Schedule
+            Field Progress
           </p>
           <div
-            className="mt-1 font-mono text-[clamp(2rem,4.4vw,3.75rem)] font-medium leading-none tracking-[-0.03em] text-ink-light tabular-nums"
+            className="mt-1 font-mono text-[clamp(2.1rem,4.4vw,3.85rem)] font-medium leading-none tracking-[-0.03em] text-ink-light tabular-nums"
             aria-live="off"
           >
-            DAY {String(telemetry.day).padStart(3, "0")}
+            {telemetry.day}%
           </div>
-          <div className="mt-2 font-mono text-sm font-medium tracking-[0.16em] text-amber tabular-nums sm:text-base">
+          <div className="mt-2 font-mono text-xs font-medium tracking-[0.18em] text-amber tabular-nums sm:text-sm">
             {telemetry.elevationLabel}
           </div>
 
           {/* Desktop 4-station vertical stepper rail */}
           <nav
-            aria-label="Timelapse build phases"
-            className="pointer-events-auto mt-8 hidden items-stretch gap-4 lg:flex"
+            aria-label="Timelapse execution phases"
+            className="mt-8 hidden items-stretch gap-4 lg:flex"
           >
             <div className="flex flex-col justify-between gap-3 text-right">
               {PHASES.map((phase, idx) => {
@@ -340,7 +373,7 @@ export function TimelapseSection() {
           </nav>
         </div>
 
-        {/* Act 1 Opening Stencil Mask (giant knockout 8PEAKS framing the live pit; skipped under reduced motion) */}
+        {/* Act 1 Opening Stencil Mask — responsive knockout 8PEAKS fitting cleanly on 390px mobile through ultrawide */}
         {!reducedMotion ? (
           <>
             <div
@@ -350,45 +383,53 @@ export function TimelapseSection() {
               style={{ transform: "scale(1)", opacity: 1 }}
             >
               <svg
-                viewBox="0 0 1600 900"
-                preserveAspectRatio="xMidYMid slice"
-                className="h-full w-full"
+                width="100%"
+                height="100%"
+                className="block h-full w-full"
               >
                 <defs>
                   <mask id="eightpeaks-knockout-mask">
-                    <rect width="1600" height="900" fill="#ffffff" />
+                    <rect width="100%" height="100%" fill="#ffffff" />
                     <text
-                      x="800"
-                      y="540"
+                      x="50%"
+                      y="50%"
                       textAnchor="middle"
+                      dominantBaseline="central"
                       fill="#000000"
-                      fontFamily="var(--font-barlow-condensed), 'Barlow Condensed', Impact, sans-serif"
-                      fontWeight="800"
-                      fontSize="410"
-                      letterSpacing="-14"
+                      style={{
+                        fontFamily:
+                          "var(--font-barlow-condensed), 'Barlow Condensed', Impact, sans-serif",
+                        fontWeight: 800,
+                        fontSize: "clamp(4.9rem, 23.5vw, 24rem)",
+                        letterSpacing: "-0.025em",
+                      }}
                     >
                       8PEAKS
                     </text>
                   </mask>
                 </defs>
                 <rect
-                  width="1600"
-                  height="900"
+                  width="100%"
+                  height="100%"
                   fill="#0c0e12"
                   mask="url(#eightpeaks-knockout-mask)"
                 />
                 {/* Crisp subtle hairline framing the knockout wordmark */}
                 <text
-                  x="800"
-                  y="540"
+                  x="50%"
+                  y="50%"
                   textAnchor="middle"
+                  dominantBaseline="central"
                   fill="none"
                   stroke="#2c333f"
-                  strokeWidth="1.5"
-                  fontFamily="var(--font-barlow-condensed), 'Barlow Condensed', Impact, sans-serif"
-                  fontWeight="800"
-                  fontSize="410"
-                  letterSpacing="-14"
+                  strokeWidth="1.25"
+                  style={{
+                    fontFamily:
+                      "var(--font-barlow-condensed), 'Barlow Condensed', Impact, sans-serif",
+                    fontWeight: 800,
+                    fontSize: "clamp(4.9rem, 23.5vw, 24rem)",
+                    letterSpacing: "-0.025em",
+                  }}
                 >
                   8PEAKS
                 </text>
@@ -398,12 +439,15 @@ export function TimelapseSection() {
             <div
               ref={stencilCueRef}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-8 z-40 flex flex-col items-center gap-2 text-center"
+              className="pointer-events-none absolute inset-x-0 bottom-8 z-40 flex flex-col items-center gap-2 px-4 text-center"
             >
-              <span className="font-mono text-[11px] uppercase tracking-[0.26em] text-ink-light-muted">
-                Scroll to Raise · 01 → 04
+              <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-light-muted sm:text-[11px] sm:tracking-[0.26em]">
+                Industrial Facilities Construction · Philippines
               </span>
-              <span className="block h-7 w-px bg-gradient-to-b from-safety to-transparent" />
+              <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-amber">
+                Scroll to Build · 01 → 04
+              </span>
+              <span className="block h-6 w-px bg-gradient-to-b from-safety to-transparent" />
             </div>
           </>
         ) : null}

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 const NAV_LINKS = [
   { href: "#timelapse", label: "Timelapse" },
   { href: "#anatomy", label: "Anatomy" },
+  { href: "#services", label: "Capabilities" },
+  { href: "#timeline", label: "Projects" },
   { href: "#craft", label: "Field Craft" },
 ] as const;
 
@@ -79,11 +81,11 @@ export function HeaderNav() {
     <header
       className={`fixed top-0 inset-x-0 z-40 transition-colors duration-300 ${headerClasses}`}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <a
           href="#timelapse"
-          className="inline-flex items-center gap-2.5 rounded-sm font-display text-2xl font-bold uppercase tracking-[0.05em]"
-          aria-label="8Peaks home"
+          className="inline-flex shrink-0 items-center gap-2.5 rounded-sm font-display text-2xl font-bold uppercase tracking-[0.05em]"
+          aria-label="8PEAKS Industrial Facilities Construction home"
         >
           <svg
             width="24"
@@ -112,25 +114,25 @@ export function HeaderNav() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-8"
+          className="hidden lg:flex items-center gap-6 xl:gap-8"
         >
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className={`font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-200 ${linkMutedClasses}`}
+              className={`whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.14em] transition-colors duration-200 ${linkMutedClasses}`}
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <a
             href="#contact"
-            className="hidden sm:inline-flex items-center justify-center rounded-full bg-amber px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-colors duration-200 hover:bg-amber-hover"
+            className="hidden sm:inline-flex items-center justify-center whitespace-nowrap rounded-full bg-amber px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-colors duration-200 hover:bg-amber-hover"
           >
-            Commission a Build
+            Request Site Quote
           </a>
 
           <button
@@ -139,7 +141,7 @@ export function HeaderNav() {
             aria-expanded={menuOpen}
             aria-controls="mobile-nav-drawer"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-sm border transition-colors md:hidden ${
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-sm border transition-colors lg:hidden ${
               onLight
                 ? "border-concrete-mid text-ink-dark hover:bg-concrete-mid/40"
                 : "border-slate-line text-ink-light hover:bg-slate-surface"
@@ -175,7 +177,7 @@ export function HeaderNav() {
       {menuOpen && (
         <div
           id="mobile-nav-drawer"
-          className={`md:hidden ${drawerClasses}`}
+          className={`lg:hidden ${drawerClasses}`}
         >
           <nav
             aria-label="Mobile navigation"
@@ -200,7 +202,7 @@ export function HeaderNav() {
               onClick={() => setMenuOpen(false)}
               className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-amber px-4 py-3 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-colors hover:bg-amber-hover"
             >
-              Commission a Build
+              Request Site Quote
             </a>
           </nav>
         </div>

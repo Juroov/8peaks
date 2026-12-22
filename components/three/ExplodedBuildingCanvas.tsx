@@ -21,11 +21,11 @@ const FALLBACK_TIERS: readonly {
   baseY: number;
   offset: number;
 }[] = [
-  { id: "tier_05", label: "05 · PENTHOUSE", baseY: 96, offset: -54 },
-  { id: "tier_04", label: "04 · CURTAIN WALL", baseY: 162, offset: -26 },
-  { id: "tier_03", label: "03 · FLOOR PLATE", baseY: 228, offset: 0 },
-  { id: "tier_02", label: "02 · TRANSFER PODIUM", baseY: 294, offset: 28 },
-  { id: "tier_01", label: "01 · MAT FOUNDATION", baseY: 360, offset: 56 },
+  { id: "tier_05", label: "05 · SOLAR PV ARRAY", baseY: 96, offset: -54 },
+  { id: "tier_04", label: "04 · ENVELOPE & PLASTER", baseY: 162, offset: -26 },
+  { id: "tier_03", label: "03 · RC FRAME & DECK", baseY: 228, offset: 0 },
+  { id: "tier_02", label: "02 · HDPE & DC CONDUIT", baseY: 294, offset: 28 },
+  { id: "tier_01", label: "01 · PCCP & GROUTING", baseY: 360, offset: 56 },
 ];
 
 function CutawaySvgFallback({
@@ -41,11 +41,11 @@ function CutawaySvgFallback({
     <div
       className="flex h-full w-full flex-col items-center justify-center bg-concrete-light px-4 py-6"
       role="img"
-      aria-label="Architectural isometric cutaway diagram of the five structural tiers"
+      aria-label="Architectural isometric cutaway diagram of the five 8PEAKS execution layers"
     >
       <svg
-        viewBox="0 0 480 490"
-        className="h-full max-h-[500px] w-full max-w-[460px]"
+        viewBox="0 0 540 490"
+        className="h-full max-h-[500px] w-full max-w-[520px]"
         aria-hidden="true"
       >
         {/* Datum crosshair */}
@@ -102,7 +102,21 @@ function CutawaySvgFallback({
                 stroke={stroke}
                 strokeWidth={isSelected ? 2 : 1.25}
               />
-              {/* Tier caisson legs on tier_01 */}
+              {/* Tier 05 PV panel hint */}
+              {tier.id === "tier_05" && (
+                <>
+                  <line x1="175" y1="6" x2="265" y2="-18" stroke="#173258" strokeWidth="5" />
+                  <line x1="208" y1="16" x2="298" y2="-8" stroke="#173258" strokeWidth="5" />
+                </>
+              )}
+              {/* Tier 02 HDPE conduit hint */}
+              {tier.id === "tier_02" && (
+                <>
+                  <line x1="168" y1="8" x2="256" y2="30" stroke="#ff6b2b" strokeWidth="3" />
+                  <line x1="196" y1="0" x2="284" y2="22" stroke="#1f2329" strokeWidth="3" />
+                </>
+              )}
+              {/* Tier 01 grouted post legs */}
               {tier.id === "tier_01" && (
                 <>
                   <line x1="162" y1="36" x2="162" y2="66" stroke={stroke} strokeWidth="6" />

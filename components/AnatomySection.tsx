@@ -10,7 +10,7 @@ interface BuildingTierSpec {
   title: string;
   badge: string;
   description: string;
-  elevation: string;
+  sectorTag: string;
   metrics: readonly { label: string; value: string }[];
 }
 
@@ -19,76 +19,76 @@ const BUILDING_TIERS: readonly BuildingTierSpec[] = [
   {
     id: "tier_05",
     index: "05",
-    title: "Mechanical Penthouse & Crown",
-    badge: "Tuned mass damper · photovoltaic parapet",
+    title: "Rooftop & MSPV Solar PV Array",
+    badge: "Solar PV · Digos, Kidapawan, Isabela & Gapan",
     description:
-      "Acoustic louver screens enclose heat-recovery chillers, a 280-tonne pendulum tuned mass damper, and an angled monocrystalline solar parapet crowning the skyline.",
-    elevation: "+112.0 m",
+      "Anodized mounting rails, diagonal structural bracing, tilted dark-blue crystalline photovoltaic modules, and inverter disconnect assemblies installed by our solar field crews.",
+    sectorTag: "SOLAR PV · MINDANAO & LUZON",
     metrics: [
-      { label: "Mass Damper", value: "280 t TMD" },
-      { label: "PV Parapet", value: "148 kWp" },
-      { label: "Peak Sway", value: "-38%" },
-      { label: "Screen Rating", value: "52 dBA" },
+      { label: "Sector", value: "Solar PV" },
+      { label: "Mounting", value: "MSPV & Rail" },
+      { label: "Key Regions", value: "Luzon / Min." },
+      { label: "Electrical", value: "Inverter & DC" },
     ],
   },
   {
     id: "tier_04",
     index: "04",
-    title: "Double-Skin Curtain Wall",
-    badge: "Triple-glazed low-iron · 0.72 U-value",
+    title: "Industrial Envelope & Architectural Plastering",
+    badge: "Building Works · Field Crew",
     description:
-      "Unitized anodized aluminum frames create a naturally ventilated solar cavity with interstitial louvers, cutting cooling demand across all four compass exposures.",
-    elevation: "+16.0 – 106.0 m",
+      "Plastered masonry shear walls, industrial louver bays, structural glazing strips, and perimeter weatherproofing executed with coordinated scaffolding and on-site quality logs.",
+    sectorTag: "BUILDING · ENVELOPE WORKS",
     metrics: [
-      { label: "U-Value", value: "0.72 W/m²K" },
-      { label: "Solar Cavity", value: "420 mm" },
-      { label: "Acoustic Rw", value: "46 dB" },
-      { label: "SHGC Rating", value: "0.24" },
+      { label: "Sector", value: "Building" },
+      { label: "Finish", value: "Plastered CHB" },
+      { label: "Openings", value: "Glazing / Louver" },
+      { label: "Support", value: "Scaffolding" },
     ],
   },
   {
     id: "tier_03",
     index: "03",
-    title: "Typical Structural Floor Plate",
-    badge: "Composite steel deck · 9.6m column grid",
+    title: "RC Structural Frame & Metal Decking",
+    badge: "Building Construction · GMA, Cavite",
     description:
-      "Wide-flange structural beams act compositely with a 150mm concrete topping tied back to the rigid shear core, creating open column-free floor plates with disciplined vibration damping.",
-    elevation: "+12.0 – 102.0 m",
+      "Reinforced-concrete columns, steel rebar reinforcement cages, composite metal-deck slab pours, and CHB masonry bays supporting multi-storey industrial and commercial builds.",
+    sectorTag: "BUILDING · GMA, CAVITE",
     metrics: [
-      { label: "Column Grid", value: "9.6 × 9.6 m" },
-      { label: "Slab Topping", value: "150 mm" },
-      { label: "Live Load", value: "5.0 kPa" },
-      { label: "Steel Grade", value: "S355J2" },
+      { label: "Sector", value: "Building" },
+      { label: "Structure", value: "RC Framing" },
+      { label: "Decking", value: "Metal Deck" },
+      { label: "Project Status", value: "Ongoing" },
     ],
   },
   {
     id: "tier_02",
     index: "02",
-    title: "Post-Tensioned Transfer Podium",
-    badge: "18m clear span · seismic base isolators",
+    title: "HDPE Conduit & DC Cable Network",
+    badge: "Solar Farm Works · Peñaranda, Nueva Ecija",
     description:
-      "Deep post-tensioned transfer girders rest on lead-rubber elastomeric isolators, decoupling tower acceleration from ground motion while framing an uninterrupted civic lobby.",
-    elevation: "0.0 – +12.0 m",
+      "Excavated trench corridors carrying safety-orange and black HDPE conduit runs, backfilled bedding, DC feeder cable routing, pull vaults, and inverter tie-in junction boxes.",
+    sectorTag: "SOLAR PV · NUEVA ECIJA",
     metrics: [
-      { label: "Clear Span", value: "18.0 m" },
-      { label: "Isolators", value: "16 LRB" },
-      { label: "Drift Limit", value: "0.008 rad" },
-      { label: "Tendons", value: "1,860 MPa" },
+      { label: "Sector", value: "Solar Farm" },
+      { label: "Conduit", value: "HDPE Pipe" },
+      { label: "Termination", value: "PV & Inverter" },
+      { label: "Project Date", value: "Sept 2026" },
     ],
   },
   {
     id: "tier_01",
     index: "01",
-    title: "Mat Foundation & Caissons",
-    badge: "65 MPa Sulfate-Resistant · -14m bedrock",
+    title: "PCCP Subbase & Foundation Grouting",
+    badge: "Civil Works · Bulacan & Gapan",
     description:
-      "A 2.4m-thick reinforced concrete raft anchors the core into fractured granite via 24 drilled rock-socketed caissons, carrying full overturning loads below the water table.",
-    elevation: "-14.0 – 0.0 m",
+      "Compacted subbase preparation, PCCP concrete slab paving with saw-cut joints, grated stormwater drainage gutter channels, and grouted steel foundation post collars.",
+    sectorTag: "CIVIL WORKS · BULACAN & GAPAN",
     metrics: [
-      { label: "Concrete Mix", value: "65 MPa" },
-      { label: "Bedrock Depth", value: "-14.0 m" },
-      { label: "Bearing Cap.", value: "1,450 kPa" },
-      { label: "Drilled Shafts", value: "24 × Ø1.2m" },
+      { label: "Sector", value: "Civil Works" },
+      { label: "Pavement", value: "PCCP & Gutter" },
+      { label: "Foundations", value: "Post Grouting" },
+      { label: "Scope", value: "DTI National" },
     ],
   },
 ];
@@ -133,7 +133,7 @@ function getReducedMotionServerSnapshot(): boolean {
 
 export function AnatomySection() {
   const [explosionPct, setExplosionPct] = useState<number>(DEFAULT_EXPLOSION_PCT);
-  const [selectedTier, setSelectedTier] = useState<TierId>("tier_03");
+  const [selectedTier, setSelectedTier] = useState<TierId>("tier_05");
   const [resetSignal, setResetSignal] = useState<number>(0);
 
   const reducedMotion = useSyncExternalStore(
@@ -143,7 +143,7 @@ export function AnatomySection() {
   );
 
   const activeSpec =
-    BUILDING_TIERS.find((t) => t.id === selectedTier) ?? BUILDING_TIERS[2];
+    BUILDING_TIERS.find((t) => t.id === selectedTier) ?? BUILDING_TIERS[0];
 
   const handleSelectTier = useCallback((tierId: TierId) => {
     setSelectedTier(tierId);
@@ -160,13 +160,12 @@ export function AnatomySection() {
       aria-labelledby="anatomy-heading"
       className="relative overflow-x-clip border-y border-concrete-mid bg-concrete-light text-ink-dark"
     >
-      {/* Subtle architectural drafting ticks along top edge */}
       <div className="mx-auto max-w-7xl px-6 py-20 sm:px-8 lg:px-12 lg:py-28">
         {/* Section header */}
         <div className="mb-10 flex flex-col gap-6 border-b border-concrete-mid pb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-ink-dark-muted tabular-nums">
-              Section 03 · Structural Anatomy · Rev 04
+              Section 03 · 8PEAKS Field Anatomy · DTI 7604551
             </p>
             <h2
               id="anatomy-heading"
@@ -176,10 +175,10 @@ export function AnatomySection() {
             </h2>
           </div>
 
-          <p className="max-w-[44ch] text-[15px] leading-[1.6] text-ink-dark-muted md:text-right">
-            Pull the structural stack apart from bedrock caissons to tuned mass
-            damper. Drag horizontally to orbit or select any tier to inspect
-            load and envelope specifications.
+          <p className="max-w-[46ch] text-[15px] leading-[1.6] text-ink-dark-muted md:text-right">
+            Separate our real execution stack from PCCP subbase and grouted
+            posts through HDPE conduits, RC framing, and tilted Solar PV arrays.
+            Drag horizontally to orbit or select any layer.
           </p>
         </div>
 
@@ -191,9 +190,9 @@ export function AnatomySection() {
               {/* Top-left drawing metadata */}
               <div className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-dark-muted tabular-nums">
                 <span className="inline-block h-1.5 w-1.5 bg-safety" aria-hidden="true" />
-                <span>SEC A-A · 1:200</span>
+                <span>SEC A-A · PH</span>
                 <span className="text-concrete-mid">|</span>
-                <span>{activeSpec.elevation}</span>
+                <span>{activeSpec.sectorTag}</span>
               </div>
 
               {/* Top-right active tier readout */}
@@ -280,11 +279,11 @@ export function AnatomySection() {
             {/* Tier selector buttons */}
             <div>
               <p className="mb-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-dark-muted">
-                Structural Tiers (Top → Foundation)
+                Execution Layers (Solar Array → PCCP Base)
               </p>
               <div
                 role="group"
-                aria-label="Select building tier to inspect"
+                aria-label="Select execution layer to inspect"
                 className="flex flex-col border border-concrete-mid bg-white/50"
               >
                 {BUILDING_TIERS.map((tier, idx) => {
@@ -326,7 +325,7 @@ export function AnatomySection() {
                               : "text-ink-dark-muted"
                           }`}
                         >
-                          {tier.elevation}
+                          {tier.sectorTag}
                         </span>
                       </span>
 
@@ -346,7 +345,7 @@ export function AnatomySection() {
               </div>
             </div>
 
-            {/* Live engineering spec card */}
+            {/* Live scope spec card */}
             <div
               aria-live="polite"
               aria-atomic="true"
@@ -354,7 +353,7 @@ export function AnatomySection() {
             >
               <div className="mb-4 flex items-center justify-between gap-3 border-b border-concrete-mid pb-3">
                 <span className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-ink-dark tabular-nums">
-                  Tier {activeSpec.index} — 05
+                  Layer {activeSpec.index} — 05
                 </span>
                 <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-dark-muted tabular-nums">
                   {activeSpec.id.toUpperCase()}
@@ -365,7 +364,7 @@ export function AnatomySection() {
                 {activeSpec.title}
               </h3>
 
-              {/* High-contrast structural spec badge (ink-dark on safety: 6.7:1) */}
+              {/* High-contrast scope badge (ink-dark on safety: 6.7:1) */}
               <div className="mt-3 inline-block bg-safety px-2.5 py-1 font-mono text-[11px] font-medium text-ink-dark">
                 {activeSpec.badge}
               </div>
@@ -374,7 +373,7 @@ export function AnatomySection() {
                 {activeSpec.description}
               </p>
 
-              {/* Tabular engineering metrics grid */}
+              {/* Tabular verified scope readout grid */}
               <dl className="mt-6 grid grid-cols-2 border-t border-l border-concrete-mid">
                 {activeSpec.metrics.map((metric) => (
                   <div

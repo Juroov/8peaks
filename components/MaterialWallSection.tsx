@@ -125,20 +125,20 @@ export function MaterialWallSection() {
             </p>
             <h2
               id="craft-heading"
-              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.6rem,6vw,5.2rem)] text-ink-light"
+              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.4rem,5.5vw,4.8rem)] text-ink-light"
             >
-              Test the mass
+              Field-cast concrete &amp; grout
             </h2>
             <p className="mt-4 text-base md:text-lg text-ink-light-muted leading-[1.55] max-w-[56ch]">
-              Sweep a work lamp across board-formed concrete. Click or press
-              Space to hear the density.
+              Sweep a site lamp across board-formed concrete. Click or press
+              Space to test the density.
             </p>
           </div>
 
           <div className="flex flex-col items-start lg:items-end gap-4">
             {/* Spec Readout */}
             <div className="font-mono text-xs uppercase tracking-[0.14em] text-ink-light-muted border border-slate-line bg-slate-deep px-4 py-2.5 tabular-nums">
-              65 MPa Architectural Cast Concrete · 2,400 kg/m³
+              PCCP Pavement · RC Framing · Solar Foundation Grouting
             </div>
 
             {/* Explicit Mute / Sound Toggle */}
@@ -211,9 +211,9 @@ export function MaterialWallSection() {
 
         {/* Top Micro Architectural Formwork Labels */}
         <div className="pointer-events-none absolute top-5 left-6 right-6 z-20 flex items-center justify-between font-mono text-[10px] md:text-[11px] uppercase tracking-[0.18em] text-ink-light/70">
-          <span>Formwork: Douglas Fir 150mm</span>
+          <span>Civil · Building · Solar Footings</span>
           <span className="hidden sm:inline tabular-nums">
-            Tie-Rod Grid: 600 × 1,200mm
+            Cast-in-Place Formwork
           </span>
         </div>
 
@@ -240,7 +240,7 @@ export function MaterialWallSection() {
         {/* Bottom Telemetry & Live Acoustic Readout */}
         <div className="pointer-events-none absolute bottom-5 left-6 right-6 z-20 flex flex-wrap items-center justify-between gap-3">
           <div className="font-mono text-[10px] md:text-[11px] uppercase tracking-[0.16em] text-ink-light/70">
-            Move cursor to rake work lamp
+            Move cursor to rake site lamp
           </div>
 
           <div

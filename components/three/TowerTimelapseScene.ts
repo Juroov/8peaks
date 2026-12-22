@@ -68,13 +68,6 @@ const TOWER_W = 10.6;
 const TOWER_D = 8.0;
 const TOWER_HEIGHT = TOTAL_FLOORS * FLOOR_HEIGHT;
 
-const PHASE_DAY_RANGES: readonly [number, number][] = [
-  [1, 90],
-  [91, 240],
-  [241, 420],
-  [421, 540],
-];
-
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
@@ -96,31 +89,29 @@ function lerp(a: number, b: number, t: number): number {
 export function computeTimelapseTelemetry(progress: number): TimelapseTelemetry {
   const p = clamp01(progress);
 
-  if (p < 0.32) {
-    const local = p / 0.32;
-    const day = Math.round(lerp(PHASE_DAY_RANGES[0][0], PHASE_DAY_RANGES[0][1], local));
-    const depth = Math.round(lerp(14, 0, smoothstep(0.55, 1.0, local)));
-    const elevationLabel = depth > 0 ? `-${String(depth).padStart(2, "0")}M` : "GRADE";
-    return { phase: 0, day, elevationLabel };
+  if (p < 0.30) {
+    const local = p / 0.30;
+    const pct = Math.round(lerp(0, 30, local));
+    return { phase: 0, day: pct, elevationLabel: "CIVIL" };
   }
 
   if (p < 0.56) {
-    const local = (p - 0.32) / 0.24;
-    const day = Math.round(lerp(PHASE_DAY_RANGES[1][0], PHASE_DAY_RANGES[1][1], local));
-    const floor = Math.max(1, Math.min(18, Math.round(lerp(1, 18, local))));
-    return { phase: 1, day, elevationLabel: `FL ${String(floor).padStart(2, "0")}` };
+    const local = (p - 0.30) / 0.26;
+    const pct = Math.round(lerp(31, 60, local));
+    return { phase: 1, day: pct, elevationLabel: "BUILDING" };
   }
 
-  if (p < 0.78) {
-    const local = (p - 0.56) / 0.22;
-    const day = Math.round(lerp(PHASE_DAY_RANGES[2][0], PHASE_DAY_RANGES[2][1], local));
-    const pct = Math.round(lerp(12, 84, local));
-    return { phase: 2, day, elevationLabel: `${pct}% CLAD` };
+  if (p < 0.80) {
+    const local = (p - 0.56) / 0.24;
+    const pct = Math.round(lerp(61, 89, local));
+    return { phase: 2, day: pct, elevationLabel: "SOLAR PV" };
   }
 
-  const local = (p - 0.78) / 0.22;
-  const day = Math.round(lerp(PHASE_DAY_RANGES[3][0], PHASE_DAY_RANGES[3][1], local));
-  return { phase: 3, day, elevationLabel: "FL 28" };
+  // Reaches crisp 100% completion cleanly by progress >= 0.92
+  const local = clamp01((p - 0.80) / 0.12);
+  const pct = Math.min(100, Math.round(lerp(90, 100, local)));
+  const elevationLabel = pct >= 100 ? "08 SITES · NATIONAL" : "COMMISSIONING";
+  return { phase: 3, day: pct, elevationLabel };
 }
 
 export class TowerTimelapseScene {
@@ -186,6 +177,8 @@ export class TowerTimelapseScene {
   private readonly beaconMat: THREE.MeshStandardMaterial;
   private readonly plazaGlowGroup: THREE.Group;
   private readonly safetyFenceGroup: THREE.Group;
+  private readonly mspvRowGroups: THREE.Group[] = [];
+  private readonly rooftopSolarGroup: THREE.Group;
   private readonly cranes: CraneRig[] = [];
   private readonly cityWindowsMat: THREE.MeshStandardMaterial;
 
@@ -362,11 +355,28 @@ export class TowerTimelapseScene {
       metalness: 0.4,
     });
 
-    // Build ground, recessed pit, caissons, retaining walls & city context
+    // Build ground, recessed pit, caissons, retaining walls, PCCP roadway & city context
     this.buildSiteAndExcavation(pitConcreteMat, steelMat, safetyOrangeMat);
+    this.buildPccpRoadwayAndGrouting(coreConcreteMat, steelMat, safetyOrangeMat);
     this.safetyFenceGroup = this.buildSafetyPerimeter(safetyOrangeMat, steelMat);
     this.scene.add(this.safetyFenceGroup);
     this.buildSurroundingCity();
+
+    // Shared procedural photovoltaic panel material for MSPV ground arrays & rooftop Solar PV
+    const solarTex = this.createSolarPanelTexture();
+    const solarPanelMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: solarTex,
+      roughness: 0.22,
+      metalness: 0.68,
+      envMapIntensity: 1.25,
+    });
+    const galvSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa4b0,
+      roughness: 0.38,
+      metalness: 0.82,
+    });
+    this.buildGroundMspvArrays(solarPanelMat, galvSteelMat, coreConcreteMat);
 
     // Procedural tower root
     this.scene.add(this.proceduralRoot);
@@ -532,6 +542,11 @@ export class TowerTimelapseScene {
     this.crownGroup = this.buildCrownAssembly(steelMat, brassMullionMat, coreConcreteMat, this.beaconMat);
     this.crownGroup.position.y = TOWER_HEIGHT;
     this.towerGroup.add(this.crownGroup);
+
+    // Rooftop Solar PV array mounted on crown deck around mechanical penthouse
+    this.rooftopSolarGroup = this.buildRooftopSolarArray(solarPanelMat, galvSteelMat);
+    this.rooftopSolarGroup.position.y = TOWER_HEIGHT + 0.14;
+    this.towerGroup.add(this.rooftopSolarGroup);
 
     // Warm plaza entrance glow bollards (appear in Phase 4)
     this.plazaGlowGroup = this.buildPlazaLights();
@@ -923,6 +938,253 @@ export class TowerTimelapseScene {
     beacon.position.set(0, 6.75, 0);
     group.add(beacon);
 
+    return group;
+  }
+
+  private createSolarPanelTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
+
+    // Deep crystalline silicon photovoltaic base
+    const grad = ctx.createLinearGradient(0, 0, 512, 256);
+    grad.addColorStop(0, "#0e2240");
+    grad.addColorStop(0.5, "#15325b");
+    grad.addColorStop(1, "#0b1b33");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Metallic cell grid lines
+    const cols = 10;
+    const rows = 4;
+    const cw = 512 / cols;
+    const ch = 256 / rows;
+
+    ctx.strokeStyle = "rgba(182, 206, 232, 0.55)";
+    ctx.lineWidth = 2;
+    for (let c = 1; c < cols; c++) {
+      ctx.beginPath();
+      ctx.moveTo(c * cw, 0);
+      ctx.lineTo(c * cw, 256);
+      ctx.stroke();
+    }
+    for (let r = 1; r < rows; r++) {
+      ctx.beginPath();
+      ctx.moveTo(0, r * ch);
+      ctx.lineTo(512, r * ch);
+      ctx.stroke();
+    }
+
+    // Fine internal silver busbars
+    ctx.strokeStyle = "rgba(210, 224, 240, 0.18)";
+    ctx.lineWidth = 1;
+    for (let c = 0; c < cols; c++) {
+      const bx1 = c * cw + cw * 0.33;
+      const bx2 = c * cw + cw * 0.66;
+      ctx.beginPath();
+      ctx.moveTo(bx1, 0);
+      ctx.lineTo(bx1, 256);
+      ctx.moveTo(bx2, 0);
+      ctx.lineTo(bx2, 256);
+      ctx.stroke();
+    }
+
+    // Anodized aluminum outer perimeter frame
+    ctx.strokeStyle = "#b4beca";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 502, 246);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  private buildPccpRoadwayAndGrouting(
+    concreteMat: THREE.MeshStandardMaterial,
+    steelMat: THREE.MeshStandardMaterial,
+    orangeMat: THREE.MeshStandardMaterial,
+  ): void {
+    const roadMat = new THREE.MeshStandardMaterial({
+      color: 0x62676f,
+      roughness: 0.9,
+      metalness: 0.05,
+    });
+    const jointMat = new THREE.MeshStandardMaterial({
+      color: 0x252a32,
+      roughness: 0.95,
+    });
+
+    // Ground-level PCCP concrete roadway running along the south site frontage
+    const roadW = 46;
+    const roadD = 4.6;
+    const roadZ = 11.4;
+    const pccpRoad = new THREE.Mesh(new THREE.BoxGeometry(roadW, 0.16, roadD), roadMat);
+    pccpRoad.position.set(0, 0.08, roadZ);
+    pccpRoad.receiveShadow = true;
+    this.scene.add(pccpRoad);
+
+    // PCCP transverse expansion joint lines across the poured slabs
+    const jointGeo = new THREE.BoxGeometry(0.1, 0.02, roadD - 0.1);
+    const jointCount = 11;
+    const joints = new THREE.InstancedMesh(jointGeo, jointMat, jointCount);
+    for (let i = 0; i < jointCount; i++) {
+      const jx = lerp(-20, 20, i / (jointCount - 1));
+      this.tmpObj.position.set(jx, 0.17, roadZ);
+      this.tmpObj.rotation.set(0, 0, 0);
+      this.tmpObj.scale.set(1, 1, 1);
+      this.tmpObj.updateMatrix();
+      joints.setMatrixAt(i, this.tmpObj.matrix);
+    }
+    joints.instanceMatrix.needsUpdate = true;
+    this.scene.add(joints);
+
+    // Drainage gutter curb & recessed channel along north edge of PCCP roadway
+    const gutterCurb = new THREE.Mesh(new THREE.BoxGeometry(roadW, 0.24, 0.55), concreteMat);
+    gutterCurb.position.set(0, 0.12, roadZ - roadD * 0.5 - 0.28);
+    gutterCurb.receiveShadow = true;
+    this.scene.add(gutterCurb);
+
+    const gutterChannel = new THREE.Mesh(new THREE.BoxGeometry(roadW, 0.06, 0.42), jointMat);
+    gutterChannel.position.set(0, 0.03, roadZ - roadD * 0.5 - 0.72);
+    this.scene.add(gutterChannel);
+
+    // Subtle high-vis safety stripe on road edge near site gate
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.02, 0.16), orangeMat);
+    stripe.position.set(0, 0.17, roadZ - roadD * 0.5 + 0.22);
+    this.scene.add(stripe);
+
+    // Foundation grouting pedestals with steel anchor collars flanking east & west pads
+    const padCoords: [number, number][] = [];
+    for (let ix = 0; ix < 3; ix++) {
+      for (let iz = 0; iz < 3; iz++) {
+        padCoords.push([12.6 + ix * 3.4, -3.6 + iz * 4.2]);
+      }
+    }
+    for (let ix = 0; ix < 2; ix++) {
+      for (let iz = 0; iz < 2; iz++) {
+        padCoords.push([-16.8 + ix * 3.8, -1.8 + iz * 4.4]);
+      }
+    }
+
+    const groutGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.46, 10);
+    const collarGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.16, 8);
+    const grouts = new THREE.InstancedMesh(groutGeo, concreteMat, padCoords.length);
+    const collars = new THREE.InstancedMesh(collarGeo, steelMat, padCoords.length);
+    grouts.receiveShadow = true;
+    grouts.castShadow = true;
+
+    padCoords.forEach(([px, pz], idx) => {
+      this.tmpObj.position.set(px, 0.22, pz);
+      this.tmpObj.rotation.set(0, 0, 0);
+      this.tmpObj.scale.set(1, 1, 1);
+      this.tmpObj.updateMatrix();
+      grouts.setMatrixAt(idx, this.tmpObj.matrix);
+
+      this.tmpObj.position.set(px, 0.5, pz);
+      this.tmpObj.updateMatrix();
+      collars.setMatrixAt(idx, this.tmpObj.matrix);
+    });
+    grouts.instanceMatrix.needsUpdate = true;
+    collars.instanceMatrix.needsUpdate = true;
+    this.scene.add(grouts, collars);
+  }
+
+  private buildGroundMspvArrays(
+    solarPanelMat: THREE.MeshStandardMaterial,
+    galvMat: THREE.MeshStandardMaterial,
+    concreteMat: THREE.MeshStandardMaterial,
+  ): void {
+    const buildMspvRow = (cx: number, cz: number, width: number) => {
+      const row = new THREE.Group();
+      row.position.set(cx, 0, cz);
+
+      // Galvanized support posts & diagonal bracing struts
+      const postPositions = [-width * 0.36, 0, width * 0.36];
+      for (const px of postPositions) {
+        const footing = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.32, 8), concreteMat);
+        footing.position.set(px, 0.16, 0);
+        row.add(footing);
+
+        const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.35, 0.11), galvMat);
+        frontPost.position.set(px, 0.68, 0.55);
+        frontPost.castShadow = true;
+        row.add(frontPost);
+
+        const rearPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.05, 0.11), galvMat);
+        rearPost.position.set(px, 1.02, -0.55);
+        rearPost.castShadow = true;
+        row.add(rearPost);
+
+        // Diagonal cross-brace connecting rear post to front rafter
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.28, 0.06), galvMat);
+        brace.position.set(px, 1.05, 0);
+        brace.rotation.x = 0.85;
+        row.add(brace);
+      }
+
+      // Tilted MSPV rack frame + photovoltaic panel modules facing south (+Z)
+      const tiltGroup = new THREE.Group();
+      tiltGroup.position.set(0, 1.68, 0);
+      tiltGroup.rotation.x = 0.38;
+
+      const railGeo = new THREE.BoxGeometry(width + 0.3, 0.08, 0.1);
+      const railFront = new THREE.Mesh(railGeo, galvMat);
+      railFront.position.set(0, -0.05, 0.65);
+      const railRear = new THREE.Mesh(railGeo, galvMat);
+      railRear.position.set(0, -0.05, -0.65);
+      tiltGroup.add(railFront, railRear);
+
+      const panelMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 0.06, 2.35),
+        solarPanelMat,
+      );
+      panelMesh.castShadow = true;
+      panelMesh.receiveShadow = true;
+      tiltGroup.add(panelMesh);
+
+      row.add(tiltGroup);
+      row.visible = false;
+      this.scene.add(row);
+      this.mspvRowGroups.push(row);
+    };
+
+    // 3 rows on East-Southeast solar pad (visible prominently in Phase 2, 3 & 4)
+    buildMspvRow(16.0, -3.6, 8.2);
+    buildMspvRow(16.0, 0.6, 8.2);
+    buildMspvRow(16.0, 4.8, 8.2);
+
+    // 2 rows on West solar pad
+    buildMspvRow(-14.9, -1.8, 6.2);
+    buildMspvRow(-14.9, 2.6, 6.2);
+  }
+
+  private buildRooftopSolarArray(
+    solarPanelMat: THREE.MeshStandardMaterial,
+    galvMat: THREE.MeshStandardMaterial,
+  ): THREE.Group {
+    const group = new THREE.Group();
+    const rowOffsetsZ = [-2.95, 2.95];
+
+    for (const rz of rowOffsetsZ) {
+      const rack = new THREE.Group();
+      rack.position.set(0, 0, rz);
+
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.1, 0.16), galvMat);
+      rail.position.y = 0.25;
+      rack.add(rail);
+
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.06, 1.35), solarPanelMat);
+      panel.position.y = 0.56;
+      panel.rotation.x = 0.28;
+      panel.castShadow = true;
+      rack.add(panel);
+
+      group.add(rack);
+    }
+
+    group.visible = false;
     return group;
   }
 
@@ -1404,10 +1666,26 @@ export class TowerTimelapseScene {
     }
     this.mullionsMesh.instanceMatrix.needsUpdate = true;
 
-    // 9. Crown parapet & aviation beacon
-    const crownReveal = smoothstep(0.66, 0.80, p);
+    // 9. Crown parapet, rooftop Solar PV & aviation beacon
+    const crownReveal = smoothstep(0.64, 0.78, p);
     this.crownGroup.visible = crownReveal > 0.01;
     this.crownGroup.scale.set(1, Math.max(0.01, easeOutCubic(crownReveal)), 1);
+
+    const roofPvReveal = smoothstep(0.66, 0.84, p);
+    this.rooftopSolarGroup.visible = roofPvReveal > 0.01;
+    this.rooftopSolarGroup.scale.set(1, Math.max(0.01, easeOutCubic(roofPvReveal)), 1);
+
+    // Ground-mounted MSPV solar array rows assemble sequentially during Phase 3
+    for (let i = 0; i < this.mspvRowGroups.length; i++) {
+      const start = 0.52 + (i / this.mspvRowGroups.length) * 0.22;
+      const local = easeOutCubic((p - start) / 0.10);
+      const row = this.mspvRowGroups[i];
+      row.visible = local > 0.01;
+      if (local > 0.01) {
+        row.scale.set(1, Math.max(0.05, local), 1);
+      }
+    }
+
     const beaconPulse = this.reducedMotion
       ? 1.0
       : 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(this.elapsed * 3.1));

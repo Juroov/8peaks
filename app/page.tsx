@@ -1,6 +1,7 @@
 import { HeaderNav } from "@/components/HeaderNav";
 import { TimelapseSection } from "@/components/TimelapseSection";
 import { AnatomySection } from "@/components/AnatomySection";
+import { CapabilitiesSection } from "@/components/CapabilitiesSection";
 import { TimelineComparison } from "@/components/TimelineComparison";
 import { MaterialWallSection } from "@/components/MaterialWallSection";
 import { InquirySection } from "@/components/InquirySection";
@@ -19,6 +20,7 @@ export default function HomePage() {
       <main id="main-content">
         <TimelapseSection />
         <AnatomySection />
+        <CapabilitiesSection />
         <TimelineComparison />
         <MaterialWallSection />
         <InquirySection />

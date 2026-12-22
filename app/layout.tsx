@@ -37,9 +37,10 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "8Peaks — Structural Engineering & Construction",
+  title:
+    "8PEAKS Industrial Facilities Construction — Civil, Building & Solar PV | Philippines",
   description:
-    "A structural builder that owns its cranes, crews, and concrete batching. Commercial high-rises, civic infrastructure, and design-build structures.",
+    "Field-oriented construction execution across the Philippines: Civil & PCCP works, building construction, rooftop and ground-mounted MSPV solar PV installation. DTI BN No. 7604551 (National Scope).",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

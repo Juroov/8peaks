@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export interface LoadOptionalGlbOptions {
   dracoDecoderPath?: string;
+  enabled?: boolean;
 }
 
 export async function loadOptionalGlb(
@@ -11,6 +12,10 @@ export async function loadOptionalGlb(
   opts?: LoadOptionalGlbOptions,
 ): Promise<THREE.Group | null> {
   if (typeof window === "undefined") return null;
+
+  const isEnabled =
+    opts?.enabled ?? process.env.NEXT_PUBLIC_ENABLE_GLB === "true";
+  if (!isEnabled) return null;
 
   try {
     const probe = await fetch(url, { method: "HEAD" });

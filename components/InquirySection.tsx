@@ -1,87 +1,91 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { COMPANY, LEADERSHIP } from "@/lib/companyData";
 
-const TYPOLOGIES = [
-  "Commercial High-Rise",
-  "Civic & Infrastructure",
-  "Design-Build Residential",
+const SCOPES = [
+  "Civil & PCCP Works",
+  "Building Construction",
+  "Rooftop Solar PV",
+  "Utility / MSPV Solar Farm",
 ] as const;
 
-type Typology = (typeof TYPOLOGIES)[number];
+type ScopeOption = (typeof SCOPES)[number];
 
 interface SubmittedBrief {
   refId: string;
-  typology: Typology;
+  selectedScope: ScopeOption;
   name: string;
-  email: string;
+  contact: string;
   location: string;
-  scope: string;
+  notes: string;
 }
 
 export function InquirySection() {
-  const [typology, setTypology] = useState<Typology>(TYPOLOGIES[0]);
+  const [selectedScope, setSelectedScope] = useState<ScopeOption>(SCOPES[0]);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [contact, setContact] = useState("");
   const [location, setLocation] = useState("");
-  const [scope, setScope] = useState("");
+  const [notes, setNotes] = useState("");
   const [submitted, setSubmitted] = useState<SubmittedBrief | null>(null);
-
-  const buildMailtoHref = (
-    selectedTypology: Typology,
-    senderName: string,
-    senderEmail: string,
-    siteLocation: string,
-    briefScope: string,
-  ): string => {
-    const subject = encodeURIComponent(
-      `8Peaks Project Brief — ${selectedTypology}`,
-    );
-    const lines = [
-      `Typology: ${selectedTypology}`,
-      senderName ? `Contact: ${senderName}` : null,
-      senderEmail ? `Email: ${senderEmail}` : null,
-      siteLocation ? `Site / Scale: ${siteLocation}` : null,
-      briefScope ? `\nProject Scope:\n${briefScope}` : null,
-    ].filter(Boolean);
-    const body = encodeURIComponent(lines.join("\n"));
-    return `mailto:builds@8peaks.build?subject=${subject}&body=${body}`;
-  };
+  const [copied, setCopied] = useState(false);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmedName = name.trim();
-    const trimmedEmail = email.trim();
+    const trimmedContact = contact.trim();
     const trimmedLocation = location.trim();
-    const trimmedScope = scope.trim();
-    if (!trimmedName || !trimmedEmail) return;
+    const trimmedNotes = notes.trim();
+    if (!trimmedName || !trimmedContact) return;
 
     const suffix = String(
       Math.abs(
         (trimmedName.length * 137 +
-          trimmedEmail.length * 53 +
-          trimmedScope.length * 29 +
+          trimmedContact.length * 53 +
+          trimmedNotes.length * 29 +
           Date.now()) %
           9000,
       ) + 1000,
     );
 
+    setCopied(false);
     setSubmitted({
-      refId: `8P-26-${suffix}`,
-      typology,
+      refId: `8P-PH-${suffix}`,
+      selectedScope,
       name: trimmedName,
-      email: trimmedEmail,
-      location: trimmedLocation || "TBD",
-      scope: trimmedScope,
+      contact: trimmedContact,
+      location: trimmedLocation || "Location to be confirmed",
+      notes: trimmedNotes,
     });
+  };
+
+  const handleCopySummary = async () => {
+    if (!submitted) return;
+    const text = [
+      `8PEAKS Site Quote Brief (${submitted.refId})`,
+      `Scope: ${submitted.selectedScope}`,
+      `Contact: ${submitted.name} (${submitted.contact})`,
+      `Project Site: ${submitted.location}`,
+      submitted.notes ? `Details: ${submitted.notes}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   };
 
   const handleReset = () => {
     setSubmitted(null);
+    setCopied(false);
     setName("");
-    setEmail("");
+    setContact("");
     setLocation("");
-    setScope("");
+    setNotes("");
   };
 
   return (
@@ -94,43 +98,56 @@ export function InquirySection() {
         <div className="flex flex-col justify-between lg:col-span-5">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-safety">
-              05 · Project Inquiry
+              06 · Site Quote &amp; Mobilization
             </p>
             <h2
               id="contact-heading"
               className="mt-4 font-display text-5xl font-bold uppercase leading-[0.9] tracking-[-0.02em] text-ink-light sm:text-6xl lg:text-7xl"
             >
-              Bring 8Peaks
+              Bring 8PEAKS
               <span className="mt-1 block font-serif text-[0.82em] font-normal italic normal-case tracking-normal text-amber">
                 onto your site.
               </span>
             </h2>
             <p className="mt-6 max-w-[46ch] text-base leading-[1.6] text-ink-light-muted">
-              Share your parcel coordinates, structural typology, and target
-              schedule. Our self-perform estimators and structural leads respond
-              with crane logistics and preliminary pour phasing.
+              {COMPANY.deliveryFocus} Share your site location across Luzon,
+              Visayas, or Mindanao for civil, building, or solar PV mobilization
+              planning.
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-2 gap-6 border-t border-slate-line pt-6">
+          <div className="mt-10 space-y-6 border-t border-slate-line pt-6">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-light-muted">
-                Response Window
+              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-safety">
+                Registered Business
               </p>
-              <p className="mt-1 font-mono text-lg font-medium tabular-nums text-ink-light">
-                &lt; 24 HRS
+              <p className="mt-1 font-mono text-xs font-medium tabular-nums text-ink-light">
+                DTI BN No. {COMPANY.dtiNumber} · {COMPANY.dtiScope} Scope
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-light-muted">
+                Valid {COMPANY.dtiValidity}
               </p>
             </div>
+
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-light-muted">
-                Direct Desk
+                Management Contacts
               </p>
-              <a
-                href="mailto:builds@8peaks.build"
-                className="mt-1 inline-block font-mono text-sm text-amber underline decoration-amber/40 underline-offset-4 transition-colors hover:text-amber-hover hover:decoration-amber"
-              >
-                builds@8peaks.build
-              </a>
+              <ul className="mt-2.5 space-y-2 text-sm">
+                {LEADERSHIP.map((member) => (
+                  <li
+                    key={member.initials}
+                    className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-line/60 pb-2 last:border-b-0 last:pb-0"
+                  >
+                    <span className="font-medium text-ink-light">
+                      {member.name}
+                    </span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-light-muted">
+                      {member.role}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
@@ -142,10 +159,10 @@ export function InquirySection() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-line pb-5">
                   <div>
                     <p className="font-mono text-xs uppercase tracking-[0.16em] text-safety">
-                      Brief Logged
+                      Site Brief Prepared
                     </p>
                     <h3 className="mt-1 font-display text-3xl font-bold uppercase tracking-[-0.01em] text-ink-light">
-                      Ready for Structural Review
+                      Ready for Field Review
                     </h3>
                   </div>
                   <span className="border border-slate-line bg-slate-surface px-3 py-1 font-mono text-xs tabular-nums text-amber">
@@ -156,59 +173,56 @@ export function InquirySection() {
                 <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted">
-                      Typology
-                    </dt>
-                    <dd className="mt-1 text-ink-light">{submitted.typology}</dd>
-                  </div>
-                  <div>
-                    <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted">
-                      Contact
+                      Work Scope
                     </dt>
                     <dd className="mt-1 text-ink-light">
-                      {submitted.name} ({submitted.email})
+                      {submitted.selectedScope}
                     </dd>
                   </div>
                   <div>
                     <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted">
-                      Site / Scale
-                    </dt>
-                    <dd className="mt-1 text-ink-light">{submitted.location}</dd>
-                  </div>
-                  <div>
-                    <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted">
-                      Next Step
+                      Contact Person
                     </dt>
                     <dd className="mt-1 text-ink-light">
-                      Estimator handoff via email
+                      {submitted.name} ({submitted.contact})
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted">
+                      Project Location
+                    </dt>
+                    <dd className="mt-1 text-ink-light">
+                      {submitted.location}
                     </dd>
                   </div>
                 </dl>
 
-                {submitted.scope && (
+                {submitted.notes && (
                   <div className="border-l-2 border-safety bg-obsidian/50 px-4 py-3 text-sm leading-relaxed text-ink-light-muted">
-                    {submitted.scope}
+                    {submitted.notes}
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  <a
-                    href={buildMailtoHref(
-                      submitted.typology,
-                      submitted.name,
-                      submitted.email,
-                      submitted.location,
-                      submitted.scope,
-                    )}
+                <p className="font-mono text-[11px] leading-relaxed text-ink-light-muted">
+                  This local brief does not transmit data externally. Copy the
+                  formatted scope summary below to attach to your tender invite
+                  or site inquiry with {COMPANY.name}.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-4 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySummary()}
                     className="inline-flex items-center justify-center rounded-full bg-amber px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-colors hover:bg-amber-hover"
                   >
-                    Open in Email Client
-                  </a>
+                    {copied ? "Brief Summary Copied" : "Copy Brief Summary"}
+                  </button>
                   <button
                     type="button"
                     onClick={handleReset}
                     className="font-mono text-xs uppercase tracking-[0.14em] text-ink-light-muted underline underline-offset-4 transition-colors hover:text-ink-light"
                   >
-                    Submit Another Brief
+                    Prepare Another Brief
                   </button>
                 </div>
               </div>
@@ -216,16 +230,16 @@ export function InquirySection() {
               <form onSubmit={handleSubmit} className="space-y-6">
                 <fieldset>
                   <legend className="font-mono text-xs uppercase tracking-[0.16em] text-ink-light-muted">
-                    Select Build Typology
+                    Select Work Scope
                   </legend>
                   <div className="mt-3 flex flex-wrap gap-2.5">
-                    {TYPOLOGIES.map((option) => {
-                      const active = typology === option;
+                    {SCOPES.map((option) => {
+                      const active = selectedScope === option;
                       return (
                         <button
                           key={option}
                           type="button"
-                          onClick={() => setTypology(option)}
+                          onClick={() => setSelectedScope(option)}
                           aria-pressed={active}
                           className={`rounded-full border px-4 py-2 font-sans text-xs font-semibold tracking-[0.02em] transition-colors ${
                             active
@@ -246,7 +260,7 @@ export function InquirySection() {
                       htmlFor="inquiry-name"
                       className="block font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted"
                     >
-                      Name *
+                      Name / Company *
                     </label>
                     <input
                       id="inquiry-name"
@@ -255,25 +269,25 @@ export function InquirySection() {
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Morgan Reyes"
+                      placeholder="Juan Dela Cruz · Project Engineer"
                       className="mt-1.5 w-full border border-slate-line bg-obsidian px-3.5 py-2.5 text-sm text-ink-light placeholder:text-ink-light-muted/55 transition-colors focus:border-safety"
                     />
                   </div>
                   <div>
                     <label
-                      htmlFor="inquiry-email"
+                      htmlFor="inquiry-contact"
                       className="block font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted"
                     >
-                      Work Email *
+                      Email or Mobile *
                     </label>
                     <input
-                      id="inquiry-email"
-                      name="email"
-                      type="email"
+                      id="inquiry-contact"
+                      name="contact"
+                      type="text"
                       required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="m.reyes@developer.com"
+                      value={contact}
+                      onChange={(e) => setContact(e.target.value)}
+                      placeholder="engr@company.ph or +63 9XX XXX XXXX"
                       className="mt-1.5 w-full border border-slate-line bg-obsidian px-3.5 py-2.5 text-sm text-ink-light placeholder:text-ink-light-muted/55 transition-colors focus:border-safety"
                     />
                   </div>
@@ -284,7 +298,7 @@ export function InquirySection() {
                     htmlFor="inquiry-location"
                     className="block font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted"
                   >
-                    City &amp; Approximate Scale
+                    Project Location (Municipality / Province)
                   </label>
                   <input
                     id="inquiry-location"
@@ -292,25 +306,25 @@ export function InquirySection() {
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="Denver, CO · 18–24 floors · 32,000 m²"
+                    placeholder="e.g. Plaridel, Bulacan / Gapan City, Nueva Ecija"
                     className="mt-1.5 w-full border border-slate-line bg-obsidian px-3.5 py-2.5 text-sm text-ink-light placeholder:text-ink-light-muted/55 transition-colors focus:border-safety"
                   />
                 </div>
 
                 <div>
                   <label
-                    htmlFor="inquiry-scope"
+                    htmlFor="inquiry-notes"
                     className="block font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted"
                   >
-                    Structural Scope &amp; Target Groundbreaking
+                    Scope Details &amp; Target Mobilization
                   </label>
                   <textarea
-                    id="inquiry-scope"
-                    name="scope"
+                    id="inquiry-notes"
+                    name="notes"
                     rows={3}
-                    value={scope}
-                    onChange={(e) => setScope(e.target.value)}
-                    placeholder="Deep excavation, post-tensioned core, curtain wall package, target Q3 mobilization..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="PCCP roadway length, building floor count, solar MWp/kWp target, HDPE trenching or grouting volume..."
                     className="mt-1.5 w-full resize-none border border-slate-line bg-obsidian px-3.5 py-2.5 text-sm text-ink-light placeholder:text-ink-light-muted/55 transition-colors focus:border-safety"
                   />
                 </div>
@@ -320,20 +334,11 @@ export function InquirySection() {
                     type="submit"
                     className="inline-flex items-center justify-center rounded-full bg-amber px-6 py-3 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-colors hover:bg-amber-hover"
                   >
-                    Send Project Brief
+                    Prepare Site Quote Brief
                   </button>
-                  <a
-                    href={buildMailtoHref(
-                      typology,
-                      name.trim(),
-                      email.trim(),
-                      location.trim(),
-                      scope.trim(),
-                    )}
-                    className="font-mono text-xs uppercase tracking-[0.12em] text-ink-light-muted underline decoration-slate-line underline-offset-4 transition-colors hover:text-amber hover:decoration-amber"
-                  >
-                    Email builds@8peaks.build
-                  </a>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-light-muted">
+                    DTI {COMPANY.dtiNumber} · {COMPANY.country}
+                  </span>
                 </div>
               </form>
             )}
