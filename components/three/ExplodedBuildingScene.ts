@@ -2,7 +2,11 @@ import * as THREE from "three";
 import { disposeObject3D } from "@/lib/three/dispose";
 import {
   createArchitecturalEnvMap,
+  createBrushedSteelTextures,
   createConcreteTextures,
+  createContactShadowTexture,
+  createPavementTextures,
+  createSoilGravelTextures,
 } from "@/lib/three/materials";
 import { loadOptionalGlb } from "@/lib/three/glbLoader";
 
@@ -42,6 +46,7 @@ interface TierEntry {
   edges: TierEdgeRecord[];
   frame: TierHighlightFrame;
   glassMaterials: THREE.MeshPhysicalMaterial[];
+  aoMaterial?: THREE.MeshBasicMaterial;
 }
 
 const TIER_ORDER: readonly TierId[] = [
@@ -70,13 +75,19 @@ const TIER_CONFIG: Record<
   tier_05: { assembledY: 1.03, explodedOffset: 2.05, halfWidth: 1.62, yMin: -0.04, yMax: 1.18 },
 };
 
-const BG_COLOR = 0xf2f1ee;
-const EDGE_INK = 0x262b33;
+const BG_COLOR = 0xece9e2;
+const EDGE_INK = 0x222730;
 const SAFETY_ORANGE = 0xff6b2b;
 const DEFAULT_YAW = -0.66;
+const SHADOW_Y = -3.72;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
 }
 
 function resolveTierId(obj: THREE.Object3D | null): TierId | null {
@@ -97,28 +108,43 @@ function resolveTierId(obj: THREE.Object3D | null): TierId | null {
   return null;
 }
 
-/** Procedural crisp monocrystalline Solar PV module texture with metallic cell grid lines */
-function createSolarPanelTexture(): THREE.CanvasTexture {
+/** Procedural crisp monocrystalline Solar PV module albedo + matching micro-relief bump map */
+function createSolarPanelTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
   const width = 512;
   const height = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
+  const albedoCanvas = document.createElement("canvas");
+  albedoCanvas.width = width;
+  albedoCanvas.height = height;
+  const ctx = albedoCanvas.getContext("2d");
 
-  if (ctx) {
-    // Deep crystalline blue silicon base
+  const bumpCanvas = document.createElement("canvas");
+  bumpCanvas.width = width;
+  bumpCanvas.height = height;
+  const bCtx = bumpCanvas.getContext("2d");
+
+  if (ctx && bCtx) {
+    // Deep crystalline silicon albedo with subtle anti-reflective sheen shift
     const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, "#10233f");
-    grad.addColorStop(0.5, "#173258");
-    grad.addColorStop(1, "#0d1c33");
+    grad.addColorStop(0, "#0e203a");
+    grad.addColorStop(0.48, "#163056");
+    grad.addColorStop(1, "#0a172b");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
+
+    bCtx.fillStyle = "#c8c8c8";
+    bCtx.fillRect(0, 0, width, height);
 
     // Anodized silver outer perimeter frame
     ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, width - 10, height - 10);
+
+    bCtx.strokeStyle = "#f4f4f4";
+    bCtx.lineWidth = 10;
+    bCtx.strokeRect(5, 5, width - 10, height - 10);
 
     // Inner cell grid (10 × 6 solar cells)
     const cols = 10;
@@ -129,14 +155,31 @@ function createSolarPanelTexture(): THREE.CanvasTexture {
     const cellW = innerW / cols;
     const cellH = innerH / rows;
 
+    // Subtle per-cell tone nuance for photographic silicon realism
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const shade = ((r * 7 + c * 13) % 5) * 0.018;
+        ctx.fillStyle = `rgba(255, 255, 255, ${shade})`;
+        ctx.fillRect(pad + c * cellW + 1, pad + r * cellH + 1, cellW - 2, cellH - 2);
+      }
+    }
+
     ctx.strokeStyle = "rgba(196, 214, 232, 0.72)";
     ctx.lineWidth = 1.6;
+    bCtx.strokeStyle = "#484848";
+    bCtx.lineWidth = 2.0;
+
     for (let c = 1; c < cols; c++) {
       const x = pad + c * cellW;
       ctx.beginPath();
       ctx.moveTo(x, pad);
       ctx.lineTo(x, height - pad);
       ctx.stroke();
+
+      bCtx.beginPath();
+      bCtx.moveTo(x, pad);
+      bCtx.lineTo(x, height - pad);
+      bCtx.stroke();
     }
     for (let r = 1; r < rows; r++) {
       const y = pad + r * cellH;
@@ -144,28 +187,123 @@ function createSolarPanelTexture(): THREE.CanvasTexture {
       ctx.moveTo(pad, y);
       ctx.lineTo(width - pad, y);
       ctx.stroke();
+
+      bCtx.beginPath();
+      bCtx.moveTo(pad, y);
+      bCtx.lineTo(width - pad, y);
+      bCtx.stroke();
     }
 
-    // Subtle thin horizontal silver busbar lines inside each row
-    ctx.strokeStyle = "rgba(180, 204, 228, 0.28)";
-    ctx.lineWidth = 0.8;
+    // Thin horizontal silver busbar lines inside each row
+    ctx.strokeStyle = "rgba(182, 206, 230, 0.28)";
+    ctx.lineWidth = 0.85;
+    bCtx.strokeStyle = "#d8d8d8";
+    bCtx.lineWidth = 0.9;
     for (let r = 0; r < rows; r++) {
-      const y1 = pad + r * cellH + cellH * 0.34;
-      const y2 = pad + r * cellH + cellH * 0.66;
-      ctx.beginPath();
-      ctx.moveTo(pad, y1);
-      ctx.lineTo(width - pad, y1);
-      ctx.moveTo(pad, y2);
-      ctx.lineTo(width - pad, y2);
-      ctx.stroke();
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const y = pad + r * cellH + cellH * frac;
+        ctx.beginPath();
+        ctx.moveTo(pad, y);
+        ctx.lineTo(width - pad, y);
+        ctx.stroke();
+
+        bCtx.beginPath();
+        bCtx.moveTo(pad, y);
+        bCtx.lineTo(width - pad, y);
+        bCtx.stroke();
+      }
     }
   }
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-  return texture;
+  const map = new THREE.CanvasTexture(albedoCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  bumpMap.anisotropy = 4;
+  bumpMap.needsUpdate = true;
+
+  return { map, bumpMap };
+}
+
+/** Seamless GLSL photographic architectural studio cyclorama dome with micro-dithering */
+function createStudioCycloramaDome(): {
+  mesh: THREE.Mesh;
+  resolutionUniform: { value: THREE.Vector2 };
+} {
+  const resolutionUniform = { value: new THREE.Vector2(1024, 620) };
+  const geo = new THREE.SphereGeometry(48, 48, 32);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uZenithColor: { value: new THREE.Color(0xfaf9f5) },
+      uHorizonColor: { value: new THREE.Color(0xece9e2) },
+      uSweepColor: { value: new THREE.Color(0xe4dfd5) },
+      uVignetteColor: { value: new THREE.Color(0xded9cf) },
+      uResolution: resolutionUniform,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldDir = normalize(worldPos.xyz);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uZenithColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uSweepColor;
+      uniform vec3 uVignetteColor;
+      uniform vec2 uResolution;
+      varying vec3 vWorldDir;
+
+      float hash12(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      void main() {
+        vec3 dir = normalize(vWorldDir);
+        float y = dir.y;
+
+        // Soft overhead gallery key dome falloff into warm concrete horizon band
+        float upMix = smoothstep(-0.08, 0.72, y);
+        vec3 col = mix(uHorizonColor, uZenithColor, pow(upMix, 0.85));
+
+        // Subtle curved cyclorama floor sweep below horizon
+        float downMix = smoothstep(0.02, -0.58, y);
+        col = mix(col, uSweepColor, downMix * 0.72);
+
+        // Soft warm studio gallery hotspot aligned with the key light direction
+        vec3 keyDir = normalize(vec3(0.45, 0.72, 0.52));
+        float keyGlow = pow(max(dot(dir, keyDir), 0.0), 4.0);
+        col = mix(col, vec3(0.995, 0.99, 0.975), keyGlow * 0.24);
+
+        // Centered radial corner vignette synced to actual canvas drawing buffer pixels
+        vec2 ndc = (gl_FragCoord.xy / max(vec2(1.0), uResolution)) - 0.5;
+        float vig = smoothstep(0.32, 0.95, length(ndc * vec2(1.25, 1.35)));
+        col = mix(col, uVignetteColor, vig * 0.22);
+
+        // Micro-dithering to eliminate 8-bit gradient banding
+        float dither = (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
+        col += vec3(dither);
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = "studio_cyclorama_dome";
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -10;
+  return { mesh, resolutionUniform };
 }
 
 export class ExplodedBuildingScene {
@@ -175,12 +313,21 @@ export class ExplodedBuildingScene {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly turntable: THREE.Group;
   private readonly envMap: THREE.Texture;
+
+  // Shared PBR texture packs
   private readonly concreteTextures: ReturnType<typeof createConcreteTextures>;
-  private readonly solarPanelTex: THREE.CanvasTexture;
+  private readonly pavementTextures: ReturnType<typeof createPavementTextures>;
+  private readonly soilTextures: ReturnType<typeof createSoilGravelTextures>;
+  private readonly steelTextures: ReturnType<typeof createBrushedSteelTextures>;
+  private readonly contactShadowTex: THREE.CanvasTexture;
+  private readonly solarPanelTextures: ReturnType<typeof createSolarPanelTextures>;
 
   private readonly tiers = new Map<TierId, TierEntry>();
   private readonly pickTargets: THREE.Object3D[] = [];
   private readonly guideLinesMat: THREE.LineBasicMaterial;
+  private readonly groundAoMesh: THREE.Mesh;
+  private readonly groundAoMat: THREE.MeshBasicMaterial;
+  private readonly domeResolutionUniform: { value: THREE.Vector2 };
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2(-10, -10);
 
@@ -230,18 +377,20 @@ export class ExplodedBuildingScene {
   private readonly matConcreteLight: THREE.MeshStandardMaterial;
   private readonly matConcreteMid: THREE.MeshStandardMaterial;
   private readonly matConcreteDark: THREE.MeshStandardMaterial;
+  private readonly matPavement: THREE.MeshStandardMaterial;
   private readonly matPlaster: THREE.MeshStandardMaterial;
   private readonly matChb: THREE.MeshStandardMaterial;
+  private readonly matGrout: THREE.MeshStandardMaterial;
   private readonly matSteel: THREE.MeshStandardMaterial;
   private readonly matGalvanized: THREE.MeshStandardMaterial;
   private readonly matAluminum: THREE.MeshStandardMaterial;
   private readonly matHdpeBlack: THREE.MeshStandardMaterial;
   private readonly matSafety: THREE.MeshStandardMaterial;
   private readonly matCopper: THREE.MeshStandardMaterial;
-  private readonly matPvPanel: THREE.MeshStandardMaterial;
+  private readonly matPvPanel: THREE.MeshPhysicalMaterial;
   private readonly matPvBack: THREE.MeshStandardMaterial;
   private readonly matSoil: THREE.MeshStandardMaterial;
-  private readonly matGrout: THREE.MeshStandardMaterial;
+  private readonly matSandBed: THREE.MeshStandardMaterial;
   private readonly matEnclosure: THREE.MeshStandardMaterial;
 
   constructor(options: ExplodedBuildingSceneOptions) {
@@ -254,7 +403,7 @@ export class ExplodedBuildingScene {
     this.onHoverTier = options.onHoverTier;
     this.onContextLost = options.onContextLost;
 
-    // Renderer
+    // Renderer (using PCFShadowMap — Three.js r186+ canonical soft PCF filter with zero deprecation warnings)
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
@@ -263,129 +412,237 @@ export class ExplodedBuildingScene {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 1.03;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    // Scene & fog
+    // Scene + cyclorama studio dome backdrop + gentle depth fog
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(BG_COLOR);
-    this.scene.fog = new THREE.Fog(BG_COLOR, 20, 44);
+    this.scene.fog = new THREE.Fog(BG_COLOR, 24, 48);
+    const cyclorama = createStudioCycloramaDome();
+    this.domeResolutionUniform = cyclorama.resolutionUniform;
+    this.scene.add(cyclorama.mesh);
 
-    // Studio Environment Map
+    // HDR GLSL PMREM Studio Environment Map
     this.envMap = createArchitecturalEnvMap(this.renderer, "studio");
     this.scene.environment = this.envMap;
 
     // Camera (architectural telephoto focal length)
-    this.camera = new THREE.PerspectiveCamera(32, 1, 0.2, 80);
+    this.camera = new THREE.PerspectiveCamera(32, 1, 0.2, 85);
 
-    // Concrete textures
+    // Procedural PBR texture suites
     this.concreteTextures = createConcreteTextures();
     for (const tex of [
       this.concreteTextures.map,
       this.concreteTextures.bumpMap,
+      this.concreteTextures.normalMap,
       this.concreteTextures.roughnessMap,
     ]) {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(1.6, 1.6);
+      tex.repeat.set(1.5, 1.5);
     }
 
-    // Procedural Solar PV panel cell-grid texture
-    this.solarPanelTex = createSolarPanelTexture();
+    this.pavementTextures = createPavementTextures();
+    for (const tex of [
+      this.pavementTextures.map,
+      this.pavementTextures.normalMap,
+      this.pavementTextures.roughnessMap,
+    ]) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1.8, 1.8);
+    }
 
-    // Shared material palette
+    this.soilTextures = createSoilGravelTextures();
+    for (const tex of [
+      this.soilTextures.map,
+      this.soilTextures.normalMap,
+      this.soilTextures.roughnessMap,
+    ]) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2.0, 2.0);
+    }
+
+    this.steelTextures = createBrushedSteelTextures();
+    for (const tex of [
+      this.steelTextures.normalMap,
+      this.steelTextures.roughnessMap,
+    ]) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2.0, 2.0);
+    }
+
+    this.contactShadowTex = createContactShadowTexture();
+    this.solarPanelTextures = createSolarPanelTextures();
+
+    // Shared photographic PBR material palette
     this.matConcreteLight = new THREE.MeshStandardMaterial({
-      color: 0xdedad2,
+      color: 0xe3dfd6,
       map: this.concreteTextures.map,
-      bumpMap: this.concreteTextures.bumpMap,
-      bumpScale: 0.016,
+      normalMap: this.concreteTextures.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: this.concreteTextures.roughnessMap,
       roughness: 0.9,
       metalness: 0.02,
+      envMapIntensity: 0.8,
     });
     this.matConcreteMid = new THREE.MeshStandardMaterial({
-      color: 0xc5c0b6,
+      color: 0xc6c0b5,
       map: this.concreteTextures.map,
-      bumpMap: this.concreteTextures.bumpMap,
-      bumpScale: 0.02,
+      normalMap: this.concreteTextures.normalMap,
+      normalScale: new THREE.Vector2(0.7, 0.7),
       roughnessMap: this.concreteTextures.roughnessMap,
       roughness: 0.92,
-      metalness: 0.03,
+      metalness: 0.02,
+      envMapIntensity: 0.75,
     });
     this.matConcreteDark = new THREE.MeshStandardMaterial({
-      color: 0x979289,
-      bumpMap: this.concreteTextures.bumpMap,
-      bumpScale: 0.022,
-      roughness: 0.92,
+      color: 0x99948b,
+      map: this.concreteTextures.map,
+      normalMap: this.concreteTextures.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: this.concreteTextures.roughnessMap,
+      roughness: 0.93,
       metalness: 0.03,
+      envMapIntensity: 0.7,
+    });
+    this.matPavement = new THREE.MeshStandardMaterial({
+      color: 0xe0ddd5,
+      map: this.pavementTextures.map,
+      normalMap: this.pavementTextures.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: this.pavementTextures.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.02,
+      envMapIntensity: 0.85,
     });
     this.matPlaster = new THREE.MeshStandardMaterial({
-      color: 0xebe8e1,
+      color: 0xedeae3,
+      normalMap: this.concreteTextures.normalMap,
+      normalScale: new THREE.Vector2(0.22, 0.22),
       roughness: 0.86,
       metalness: 0.01,
+      envMapIntensity: 0.78,
     });
     this.matChb = new THREE.MeshStandardMaterial({
       color: 0xaba79f,
-      bumpMap: this.concreteTextures.bumpMap,
-      bumpScale: 0.028,
-      roughness: 0.94,
+      map: this.concreteTextures.map,
+      normalMap: this.concreteTextures.normalMap,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: this.concreteTextures.roughnessMap,
+      roughness: 0.95,
       metalness: 0.02,
+      envMapIntensity: 0.65,
     });
     this.matGrout = new THREE.MeshStandardMaterial({
-      color: 0x87837c,
-      roughness: 0.92,
+      color: 0x89857d,
+      normalMap: this.concreteTextures.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: this.concreteTextures.roughnessMap,
+      roughness: 0.93,
       metalness: 0.02,
+      envMapIntensity: 0.65,
     });
     this.matSteel = new THREE.MeshStandardMaterial({
       color: 0x343a43,
-      roughness: 0.42,
-      metalness: 0.68,
+      normalMap: this.steelTextures.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: this.steelTextures.roughnessMap,
+      roughness: 0.44,
+      metalness: 0.74,
+      envMapIntensity: 1.15,
     });
     this.matGalvanized = new THREE.MeshStandardMaterial({
-      color: 0xaab2bc,
+      color: 0xb2bac4,
+      normalMap: this.steelTextures.normalMap,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughnessMap: this.steelTextures.roughnessMap,
       roughness: 0.36,
-      metalness: 0.76,
+      metalness: 0.82,
+      envMapIntensity: 1.25,
     });
     this.matAluminum = new THREE.MeshStandardMaterial({
-      color: 0xd0d5dc,
-      roughness: 0.3,
-      metalness: 0.78,
+      color: 0xd5dae0,
+      normalMap: this.steelTextures.normalMap,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      roughnessMap: this.steelTextures.roughnessMap,
+      roughness: 0.28,
+      metalness: 0.86,
+      envMapIntensity: 1.3,
     });
     this.matHdpeBlack = new THREE.MeshStandardMaterial({
-      color: 0x1f2329,
-      roughness: 0.56,
+      color: 0x1d2127,
+      roughness: 0.48,
       metalness: 0.14,
+      envMapIntensity: 0.95,
     });
     this.matSafety = new THREE.MeshStandardMaterial({
       color: SAFETY_ORANGE,
-      roughness: 0.4,
+      roughness: 0.38,
       metalness: 0.12,
+      envMapIntensity: 1.0,
     });
     this.matCopper = new THREE.MeshStandardMaterial({
-      color: 0xb87333,
-      roughness: 0.34,
-      metalness: 0.8,
+      color: 0xc27736,
+      normalMap: this.steelTextures.normalMap,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: this.steelTextures.roughnessMap,
+      roughness: 0.32,
+      metalness: 0.88,
+      envMapIntensity: 1.3,
     });
-    this.matPvPanel = new THREE.MeshStandardMaterial({
-      map: this.solarPanelTex,
-      roughness: 0.18,
-      metalness: 0.52,
+    // Physical Solar PV glass material with crisp studio clearcoat reflections
+    this.matPvPanel = new THREE.MeshPhysicalMaterial({
+      map: this.solarPanelTextures.map,
+      bumpMap: this.solarPanelTextures.bumpMap,
+      bumpScale: 0.008,
+      roughness: 0.16,
+      metalness: 0.42,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      ior: 1.52,
+      reflectivity: 0.96,
+      envMapIntensity: 1.45,
     });
     this.matPvBack = new THREE.MeshStandardMaterial({
       color: 0xcbd1d8,
-      roughness: 0.45,
-      metalness: 0.5,
+      normalMap: this.steelTextures.normalMap,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughness: 0.44,
+      metalness: 0.52,
     });
     this.matSoil = new THREE.MeshStandardMaterial({
-      color: 0x877f71,
-      roughness: 0.97,
+      color: 0x998e7c,
+      map: this.soilTextures.map,
+      normalMap: this.soilTextures.normalMap,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: this.soilTextures.roughnessMap,
+      roughness: 0.96,
       metalness: 0.0,
+      envMapIntensity: 0.55,
+    });
+    this.matSandBed = new THREE.MeshStandardMaterial({
+      color: 0xc6b497,
+      map: this.soilTextures.map,
+      normalMap: this.soilTextures.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: this.soilTextures.roughnessMap,
+      roughness: 0.95,
+      metalness: 0.0,
+      envMapIntensity: 0.55,
     });
     this.matEnclosure = new THREE.MeshStandardMaterial({
-      color: 0xd2d6dc,
-      roughness: 0.4,
-      metalness: 0.45,
+      color: 0xd4d8de,
+      normalMap: this.steelTextures.normalMap,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: this.steelTextures.roughnessMap,
+      roughness: 0.36,
+      metalness: 0.52,
+      envMapIntensity: 1.15,
     });
 
     // Studio lighting rig
@@ -396,18 +653,36 @@ export class ExplodedBuildingScene {
     this.turntable.rotation.y = this.currentYaw;
     this.scene.add(this.turntable);
 
-    // Subtle ground datum grid + shadow plane
+    // Ground shadow catcher + dynamic contact AO decal + datum grid
+    this.groundAoMat = new THREE.MeshBasicMaterial({
+      map: this.contactShadowTex,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    this.groundAoMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      this.groundAoMat,
+    );
+    this.groundAoMesh.rotation.x = -Math.PI / 2;
+    this.groundAoMesh.position.y = SHADOW_Y + 0.008;
+    this.groundAoMesh.raycast = () => {};
+    this.scene.add(this.groundAoMesh);
+
     this.buildDatumFloor();
 
     // Vertical explosion alignment guide rods
     this.guideLinesMat = new THREE.LineBasicMaterial({
       color: 0x5c626d,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.18,
     });
     this.buildGuideRods();
 
-    // Build all 5 procedural tiers
+    // Build all 5 procedural tiers + inter-tier soft AO planes
     this.buildAllTiers();
     this.applyExplosion(this.currentExplosion);
     this.updateTierHighlights();
@@ -622,13 +897,33 @@ export class ExplodedBuildingScene {
 
     disposeObject3D(this.scene);
     this.envMap.dispose();
+
+    // Dispose all procedural PBR textures
     this.concreteTextures.map.dispose();
     this.concreteTextures.bumpMap.dispose();
+    this.concreteTextures.normalMap.dispose();
     this.concreteTextures.roughnessMap.dispose();
-    this.solarPanelTex.dispose();
+
+    this.pavementTextures.map.dispose();
+    this.pavementTextures.normalMap.dispose();
+    this.pavementTextures.roughnessMap.dispose();
+
+    this.soilTextures.map.dispose();
+    this.soilTextures.normalMap.dispose();
+    this.soilTextures.roughnessMap.dispose();
+
+    this.steelTextures.normalMap.dispose();
+    this.steelTextures.roughnessMap.dispose();
+
+    this.contactShadowTex.dispose();
+    this.solarPanelTextures.map.dispose();
+    this.solarPanelTextures.bumpMap.dispose();
+
+    // Dispose shared materials
     this.matConcreteLight.dispose();
     this.matConcreteMid.dispose();
     this.matConcreteDark.dispose();
+    this.matPavement.dispose();
     this.matPlaster.dispose();
     this.matChb.dispose();
     this.matGrout.dispose();
@@ -641,48 +936,49 @@ export class ExplodedBuildingScene {
     this.matPvPanel.dispose();
     this.matPvBack.dispose();
     this.matSoil.dispose();
+    this.matSandBed.dispose();
     this.matEnclosure.dispose();
+    this.groundAoMat.dispose();
     this.guideLinesMat.dispose();
+
     this.renderer.dispose();
   }
 
   private setupLights(): void {
-    const hemi = new THREE.HemisphereLight(0xfdfcf9, 0xc9c3b8, 1.05);
+    const hemi = new THREE.HemisphereLight(0xfdfcf8, 0xc7c0b3, 0.96);
     this.scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff9ee, 1.6);
-    key.position.set(8.5, 13.5, 9.5);
+    const key = new THREE.DirectionalLight(0xfff7ea, 1.72);
+    key.position.set(7.8, 12.6, 8.8);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.near = 2;
-    key.shadow.camera.far = 36;
-    const d = 6.4;
-    key.shadow.camera.left = -d;
-    key.shadow.camera.right = d;
-    key.shadow.camera.top = d + 1.5;
-    key.shadow.camera.bottom = -d;
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.03;
-    key.shadow.radius = 3;
+    key.shadow.camera.far = 32;
+    key.shadow.camera.left = -5.8;
+    key.shadow.camera.right = 5.8;
+    key.shadow.camera.top = 7.5;
+    key.shadow.camera.bottom = -5.5;
+    key.shadow.bias = -0.00035;
+    key.shadow.normalBias = 0.022;
+    key.shadow.radius = 4;
     this.scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0xd9e4f1, 0.58);
-    rim.position.set(-9, 7, -7.5);
+    const rim = new THREE.DirectionalLight(0xd7e4f2, 0.62);
+    rim.position.set(-8.5, 6.8, -7.2);
     this.scene.add(rim);
 
-    const bounce = new THREE.DirectionalLight(0xf6ede0, 0.35);
-    bounce.position.set(0, -6, 6);
+    const bounce = new THREE.DirectionalLight(0xf4eadb, 0.36);
+    bounce.position.set(0, -5.5, 5.5);
     this.scene.add(bounce);
   }
 
   private buildDatumFloor(): void {
-    const shadowY = -3.72;
     const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(32, 32),
-      new THREE.ShadowMaterial({ color: 0x3b3832, opacity: 0.14 }),
+      new THREE.PlaneGeometry(34, 34),
+      new THREE.ShadowMaterial({ color: 0x2d2924, opacity: 0.22 }),
     );
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = shadowY;
+    shadowPlane.position.y = SHADOW_Y;
     shadowPlane.receiveShadow = true;
     this.scene.add(shadowPlane);
 
@@ -695,26 +991,26 @@ export class ExplodedBuildingScene {
       const a1 = ((i + 1) / segments) * Math.PI * 2;
       ringPts.push(
         Math.cos(a0) * r,
-        shadowY + 0.01,
+        SHADOW_Y + 0.012,
         Math.sin(a0) * r,
         Math.cos(a1) * r,
-        shadowY + 0.01,
+        SHADOW_Y + 0.012,
         Math.sin(a1) * r,
       );
     }
     const crossLen = 4.25;
     ringPts.push(
       -crossLen,
-      shadowY + 0.01,
+      SHADOW_Y + 0.012,
       0,
       crossLen,
-      shadowY + 0.01,
+      SHADOW_Y + 0.012,
       0,
       0,
-      shadowY + 0.01,
+      SHADOW_Y + 0.012,
       -crossLen,
       0,
-      shadowY + 0.01,
+      SHADOW_Y + 0.012,
       crossLen,
     );
     const gridGeo = new THREE.BufferGeometry();
@@ -722,9 +1018,9 @@ export class ExplodedBuildingScene {
     const gridLine = new THREE.LineSegments(
       gridGeo,
       new THREE.LineBasicMaterial({
-        color: 0xc2beb5,
+        color: 0xbcb7ad,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.48,
       }),
     );
     this.turntable.add(gridLine);
@@ -747,6 +1043,31 @@ export class ExplodedBuildingScene {
     const lines = new THREE.LineSegments(geo, this.guideLinesMat);
     lines.name = "guide_rods";
     this.turntable.add(lines);
+  }
+
+  private attachInterTierAo(
+    tierGroup: THREE.Group,
+    width: number,
+    depth: number,
+    y: number,
+    zOffset = 0,
+  ): THREE.MeshBasicMaterial {
+    const mat = new THREE.MeshBasicMaterial({
+      map: this.contactShadowTex,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), mat);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(0, y, zOffset);
+    plane.raycast = () => {};
+    plane.name = "inter_tier_ao";
+    tierGroup.add(plane);
+    return mat;
   }
 
   private addArchMesh(
@@ -781,10 +1102,11 @@ export class ExplodedBuildingScene {
     if (!options?.skipEdges) {
       const edgeGeo = new THREE.EdgesGeometry(
         geometry,
-        options?.edgeThreshold ?? 24,
+        options?.edgeThreshold ?? 26,
       );
       const baseColor = new THREE.Color(options?.edgeColor ?? EDGE_INK);
-      const baseOpacity = options?.edgeOpacity ?? 0.36;
+      // Softened idle linework (0.08–0.13) so PBR shading & shadows lead the silhouette
+      const baseOpacity = Math.min(0.13, options?.edgeOpacity ?? 0.11);
       const edgeMat = new THREE.LineBasicMaterial({
         color: baseColor,
         transparent: true,
@@ -868,13 +1190,16 @@ export class ExplodedBuildingScene {
         group: THREE.Group,
         edges: TierEdgeRecord[],
         glassMats: THREE.MeshPhysicalMaterial[],
-      ) => void
+      ) => THREE.MeshBasicMaterial | undefined
     > = {
       tier_01: (g, e) => this.buildTier01PccpAndGrouting(g, e),
       tier_02: (g, e) => this.buildTier02HdpeConduits(g, e),
       tier_03: (g, e) => this.buildTier03RcFrameAndDeck(g, e),
       tier_04: (g, e, gm) => this.buildTier04EnvelopeAndPlaster(g, e, gm),
-      tier_05: (g, e) => this.buildTier05SolarPvArray(g, e),
+      tier_05: (g, e) => {
+        this.buildTier05SolarPvArray(g, e);
+        return undefined;
+      },
     };
 
     for (const id of TIER_ORDER) {
@@ -886,7 +1211,7 @@ export class ExplodedBuildingScene {
       const edges: TierEdgeRecord[] = [];
       const glassMaterials: THREE.MeshPhysicalMaterial[] = [];
 
-      builders[id](group, edges, glassMaterials);
+      const aoMaterial = builders[id](group, edges, glassMaterials);
 
       const frame = this.buildSelectionFrame(cfg.halfWidth, cfg.yMin, cfg.yMax);
       group.add(frame.group);
@@ -902,6 +1227,7 @@ export class ExplodedBuildingScene {
         edges,
         frame,
         glassMaterials,
+        aoMaterial,
       });
     }
   }
@@ -910,7 +1236,7 @@ export class ExplodedBuildingScene {
   private buildTier01PccpAndGrouting(
     g: THREE.Group,
     edges: TierEdgeRecord[],
-  ): void {
+  ): THREE.MeshBasicMaterial {
     // Compacted aggregate subbase layer (bottom = -0.34)
     this.addArchMesh(
       g,
@@ -918,27 +1244,26 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(3.48, 0.24, 3.48),
       this.matSoil,
       [0, -0.22, 0],
-      { edgeOpacity: 0.28 },
+      { edgeOpacity: 0.1 },
     );
 
-    // PCCP concrete roadway / industrial slab (inset back slightly for front drainage gutter)
+    // Broom-finished PCCP concrete roadway / industrial slab
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(3.26, 0.28, 2.78),
-      this.matConcreteLight,
+      this.matPavement,
       [0, 0.04, -0.24],
-      { edgeOpacity: 0.42 },
+      { edgeOpacity: 0.12 },
     );
 
     // PCCP saw-cut expansion joints on top of slab
-    const jointMat = this.matSteel;
     for (const x of [-0.75, 0.0, 0.75]) {
       this.addArchMesh(
         g,
         edges,
-        new THREE.BoxGeometry(0.025, 0.012, 2.76),
-        jointMat,
+        new THREE.BoxGeometry(0.024, 0.012, 2.76),
+        this.matSteel,
         [x, 0.184, -0.24],
         { skipEdges: true, castShadow: false },
       );
@@ -946,8 +1271,8 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.24, 0.012, 0.025),
-      jointMat,
+      new THREE.BoxGeometry(3.24, 0.012, 0.024),
+      this.matSteel,
       [0, 0.184, -0.24],
       { skipEdges: true, castShadow: false },
     );
@@ -959,9 +1284,8 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(3.26, 0.12, 0.5),
       this.matConcreteDark,
       [0, -0.04, 1.38],
-      { edgeOpacity: 0.4 },
+      { edgeOpacity: 0.11 },
     );
-    // Front & rear gutter curb lips
     this.addArchMesh(
       g,
       edges,
@@ -976,7 +1300,6 @@ export class ExplodedBuildingScene {
       this.matConcreteMid,
       [0, 0.06, 1.17],
     );
-    // Dark recessed stormwater trough liner + steel grate slats
     this.addArchMesh(
       g,
       edges,
@@ -993,7 +1316,7 @@ export class ExplodedBuildingScene {
       });
     }
 
-    // 4×3 Grouted steel foundation post collars (top of grout pads seats tier_02 at y=0.26)
+    // 4×3 Grouted steel foundation post collars
     const groutFootGeo = new THREE.CylinderGeometry(0.14, 0.19, 0.38, 12);
     const groutPadGeo = new THREE.BoxGeometry(0.32, 0.08, 0.32);
     const postStubGeo = new THREE.BoxGeometry(0.095, 0.24, 0.095);
@@ -1003,23 +1326,20 @@ export class ExplodedBuildingScene {
     const zs = [-1.18, -0.24, 0.7];
     for (const x of xs) {
       for (const z of zs) {
-        // Drilled grouted pier extending through subbase
         this.addArchMesh(g, edges, groutFootGeo, this.matGrout, [x, -0.28, z], {
           edgeThreshold: 38,
-          edgeOpacity: 0.25,
+          edgeOpacity: 0.08,
         });
-        // Grout leveling pad at slab top (y=0.18..0.26)
         this.addArchMesh(g, edges, groutPadGeo, this.matGrout, [x, 0.22, z], {
-          edgeOpacity: 0.34,
+          edgeOpacity: 0.1,
         });
-        // Embedded galvanized steel post stub + safety-orange bolt collar
         this.addArchMesh(
           g,
           edges,
           postStubGeo,
           this.matGalvanized,
           [x, 0.34, z],
-          { edgeOpacity: 0.36 },
+          { edgeOpacity: 0.1 },
         );
         this.addArchMesh(g, edges, collarGeo, this.matSafety, [x, 0.275, z], {
           skipEdges: true,
@@ -1027,24 +1347,26 @@ export class ExplodedBuildingScene {
         });
       }
     }
+
+    return this.attachInterTierAo(g, 3.35, 2.9, 0.186, -0.22);
   }
 
   // Tier 02: HDPE Conduit & DC Cable Network (Solar Farm Works · Peñaranda, Nueva Ecija)
   private buildTier02HdpeConduits(
     g: THREE.Group,
     edges: TierEdgeRecord[],
-  ): void {
-    // Open trench cutaway soil/bedding base (flush at local y=0)
+  ): THREE.MeshBasicMaterial {
+    // Open trench cutaway soil/gravel bedding base
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(3.2, 0.14, 3.2),
       this.matSoil,
       [0, 0.07, 0],
-      { edgeOpacity: 0.34 },
+      { edgeOpacity: 0.1 },
     );
 
-    // Concrete trench curbing framing the exposed cable bed (rear/left borders)
+    // Concrete trench curbing
     this.addArchMesh(
       g,
       edges,
@@ -1060,7 +1382,7 @@ export class ExplodedBuildingScene {
       [-1.5, 0.27, 0.1],
     );
 
-    // Four corner concrete transfer piers supporting tier_03 (top = local y=0.62)
+    // Corner transfer piers supporting tier_03
     const pierGeo = new THREE.BoxGeometry(0.24, 0.48, 0.24);
     for (const [x, z] of [
       [-1.34, -1.34],
@@ -1070,34 +1392,25 @@ export class ExplodedBuildingScene {
     ]) {
       this.addArchMesh(g, edges, pierGeo, this.matConcreteLight, [x, 0.38, z]);
     }
-    // Perimeter structural frame rim cap at top (y=0.58..0.62)
     const capX = new THREE.BoxGeometry(2.92, 0.06, 0.12);
     const capZ = new THREE.BoxGeometry(0.12, 0.06, 2.92);
-    this.addArchMesh(g, edges, capX, this.matSteel, [0, 0.59, -1.34], {
-      edgeOpacity: 0.34,
-    });
-    this.addArchMesh(g, edges, capX, this.matSteel, [0, 0.59, 1.34], {
-      edgeOpacity: 0.34,
-    });
-    this.addArchMesh(g, edges, capZ, this.matSteel, [-1.34, 0.59, 0], {
-      edgeOpacity: 0.34,
-    });
-    this.addArchMesh(g, edges, capZ, this.matSteel, [1.34, 0.59, 0], {
-      edgeOpacity: 0.34,
-    });
+    this.addArchMesh(g, edges, capX, this.matSteel, [0, 0.59, -1.34]);
+    this.addArchMesh(g, edges, capX, this.matSteel, [0, 0.59, 1.34]);
+    this.addArchMesh(g, edges, capZ, this.matSteel, [-1.34, 0.59, 0]);
+    this.addArchMesh(g, edges, capZ, this.matSteel, [1.34, 0.59, 0]);
 
-    // Sand bedding strip under HDPE conduits
+    // Compacted sand bedding strip under HDPE conduits
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(2.74, 0.04, 1.15),
-      new THREE.MeshStandardMaterial({ color: 0xb9aa90, roughness: 0.96 }),
+      this.matSandBed,
       [-0.08, 0.16, 0.2],
       { skipEdges: true, receiveShadow: true, castShadow: false },
     );
 
-    // Parallel routed HDPE conduits along X-axis (safety-orange & dark charcoal)
-    const pipeXGeo = new THREE.CylinderGeometry(0.068, 0.068, 2.68, 14);
+    // Parallel routed HDPE conduits along X-axis
+    const pipeXGeo = new THREE.CylinderGeometry(0.068, 0.068, 2.68, 16);
     const xPipeConfigs: { z: number; y: number; mat: THREE.Material }[] = [
       { z: -0.22, y: 0.25, mat: this.matSafety },
       { z: -0.02, y: 0.25, mat: this.matHdpeBlack },
@@ -1112,8 +1425,8 @@ export class ExplodedBuildingScene {
       });
     }
 
-    // Cross-trench Z-axis feeder conduits branching cleanly toward junction boxes
-    const pipeZGeo = new THREE.CylinderGeometry(0.058, 0.058, 1.56, 12);
+    // Cross-trench Z-axis feeder conduits
+    const pipeZGeo = new THREE.CylinderGeometry(0.058, 0.058, 1.56, 14);
     for (const [x, mat] of [
       [-0.78, this.matHdpeBlack],
       [-0.58, this.matSafety],
@@ -1126,7 +1439,7 @@ export class ExplodedBuildingScene {
       });
     }
 
-    // Exposed DC copper feeder loops rising cleanly into the primary junction box
+    // Exposed DC copper feeder risers
     const riserGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.28, 10);
     for (const dx of [-0.14, 0, 0.14]) {
       this.addArchMesh(
@@ -1139,22 +1452,20 @@ export class ExplodedBuildingScene {
       );
     }
 
-    // Conduit saddle clamps holding the orange & black pipe bundle
+    // Conduit saddle clamps
     const clampGeo = new THREE.BoxGeometry(0.08, 0.16, 1.02);
     for (const cx of [-1.02, -0.1, 0.82]) {
-      this.addArchMesh(g, edges, clampGeo, this.matSteel, [cx, 0.24, 0.18], {
-        edgeOpacity: 0.32,
-      });
+      this.addArchMesh(g, edges, clampGeo, this.matSteel, [cx, 0.24, 0.18]);
     }
 
-    // Primary Inverter Tie-In Junction Box (back-right, clearly visible from 3/4 view)
+    // Primary Inverter Tie-In Junction Box
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(0.76, 0.44, 0.48),
       this.matEnclosure,
       [0.46, 0.36, -0.94],
-      { edgeOpacity: 0.42 },
+      { edgeOpacity: 0.12 },
     );
     this.addArchMesh(
       g,
@@ -1165,14 +1476,13 @@ export class ExplodedBuildingScene {
       { skipEdges: true, castShadow: false },
     );
 
-    // Secondary Concrete Pull Vault (front-left)
+    // Secondary Concrete Pull Vault
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(0.56, 0.32, 0.56),
       this.matConcreteMid,
       [-0.74, 0.3, 0.94],
-      { edgeOpacity: 0.4 },
     );
     this.addArchMesh(
       g,
@@ -1180,35 +1490,33 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(0.46, 0.04, 0.46),
       this.matSteel,
       [-0.74, 0.47, 0.94],
-      { edgeOpacity: 0.34 },
     );
+
+    return this.attachInterTierAo(g, 3.25, 3.25, 0.145);
   }
 
   // Tier 03: RC Structural Frame & Metal Decking (Building Construction · GMA, Cavite)
   private buildTier03RcFrameAndDeck(
     g: THREE.Group,
     edges: TierEdgeRecord[],
-  ): void {
-    // 12 reinforced-concrete structural columns (flush at local y=0..0.68)
+  ): THREE.MeshBasicMaterial {
+    // 12 reinforced-concrete structural columns
     const colGeo = new THREE.BoxGeometry(0.16, 0.68, 0.16);
     const colGrid = [-1.32, -0.44, 0.44, 1.32];
     for (const x of colGrid) {
       for (const z of colGrid) {
         if (Math.abs(x) < 0.8 && Math.abs(z) < 0.8) continue;
-        this.addArchMesh(g, edges, colGeo, this.matConcreteLight, [x, 0.34, z], {
-          edgeOpacity: 0.42,
-        });
+        this.addArchMesh(g, edges, colGeo, this.matConcreteLight, [x, 0.34, z]);
       }
     }
 
-    // CHB masonry infill wall bays along back-left perimeter
+    // CHB masonry infill wall bays
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(1.74, 0.62, 0.16),
       this.matChb,
       [-0.44, 0.31, -1.32],
-      { edgeOpacity: 0.36 },
     );
     this.addArchMesh(
       g,
@@ -1216,9 +1524,7 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(0.16, 0.62, 1.74),
       this.matChb,
       [-1.32, 0.31, -0.44],
-      { edgeOpacity: 0.36 },
     );
-    // Horizontal CHB mortar course ticks on interior face for scale
     for (const my of [0.16, 0.32, 0.48]) {
       this.addArchMesh(
         g,
@@ -1230,7 +1536,7 @@ export class ExplodedBuildingScene {
       );
     }
 
-    // Central RC shear core / stairwell shaft
+    // Central RC shear core
     this.addArchMesh(
       g,
       edges,
@@ -1239,28 +1545,26 @@ export class ExplodedBuildingScene {
       [0, 0.34, 0],
     );
 
-    // Corrugated steel metal-deck ribs underneath floor slab
+    // Corrugated steel metal-deck ribs
     const primaryBeamGeo = new THREE.BoxGeometry(2.96, 0.11, 0.12);
     for (const z of [-1.32, -0.44, 0.44, 1.32]) {
-      this.addArchMesh(g, edges, primaryBeamGeo, this.matConcreteMid, [0, 0.62, z], {
-        edgeOpacity: 0.35,
-      });
+      this.addArchMesh(g, edges, primaryBeamGeo, this.matConcreteMid, [0, 0.62, z]);
     }
     const deckRibGeo = new THREE.BoxGeometry(0.08, 0.06, 2.86);
     for (let x = -1.26; x <= 1.27; x += 0.24) {
       this.addArchMesh(g, edges, deckRibGeo, this.matGalvanized, [x, 0.66, 0], {
-        edgeOpacity: 0.18,
+        skipEdges: true,
       });
     }
 
-    // Concrete topping slab (partially cut away on front-right corner to expose rebar + metal deck!)
+    // Concrete topping slab (partially cut away on front-right)
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(3.04, 0.14, 2.02),
       this.matConcreteLight,
       [0, 0.77, -0.51],
-      { edgeOpacity: 0.44 },
+      { edgeOpacity: 0.12 },
     );
     this.addArchMesh(
       g,
@@ -1268,34 +1572,26 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(2.02, 0.14, 1.02),
       this.matConcreteLight,
       [-0.51, 0.77, 1.01],
-      { edgeOpacity: 0.44 },
+      { edgeOpacity: 0.12 },
     );
 
-    // Exposed rebar mesh grid inside the front-right slab pour cutaway (iconic real build detail!)
-    const rebarMat = this.matCopper;
+    // Exposed rebar mesh grid inside cutaway
     const barXGeo = new THREE.CylinderGeometry(0.013, 0.013, 1.0, 6);
     const barZGeo = new THREE.CylinderGeometry(0.013, 0.013, 1.0, 6);
     for (let i = 0; i < 6; i++) {
       const z = 0.56 + i * 0.16;
-      this.addArchMesh(
-        g,
-        edges,
-        barXGeo,
-        rebarMat,
-        [0.98, 0.76, z],
-        { rotation: [0, 0, Math.PI / 2], skipEdges: true, castShadow: false },
-      );
+      this.addArchMesh(g, edges, barXGeo, this.matCopper, [0.98, 0.76, z], {
+        rotation: [0, 0, Math.PI / 2],
+        skipEdges: true,
+        castShadow: false,
+      });
       const x = 0.56 + i * 0.16;
-      this.addArchMesh(
-        g,
-        edges,
-        barZGeo,
-        rebarMat,
-        [x, 0.79, 0.98],
-        { rotation: [Math.PI / 2, 0, 0], skipEdges: true, castShadow: false },
-      );
+      this.addArchMesh(g, edges, barZGeo, this.matCopper, [x, 0.79, 0.98], {
+        rotation: [Math.PI / 2, 0, 0],
+        skipEdges: true,
+        castShadow: false,
+      });
     }
-    // Thin perimeter beam framing the rebar cutaway zone
     this.addArchMesh(
       g,
       edges,
@@ -1311,7 +1607,7 @@ export class ExplodedBuildingScene {
       [1.48, 0.77, 1.0],
     );
 
-    // Safety-orange column rebar dowels on front corner pier
+    // Safety-orange column rebar dowels
     const dowelGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.24, 6);
     for (const [dx, dz] of [
       [-0.04, -0.04],
@@ -1328,6 +1624,8 @@ export class ExplodedBuildingScene {
         { skipEdges: true, castShadow: false },
       );
     }
+
+    return this.attachInterTierAo(g, 3.08, 3.08, 0.844);
   }
 
   // Tier 04: Industrial Envelope & Architectural Plastering (Building Works · Field Crew)
@@ -1335,14 +1633,18 @@ export class ExplodedBuildingScene {
     g: THREE.Group,
     edges: TierEdgeRecord[],
     glassMaterials: THREE.MeshPhysicalMaterial[],
-  ): void {
+  ): THREE.MeshBasicMaterial {
     const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xb7ccd9,
+      color: 0xbcd0dd,
       transparent: true,
-      opacity: 0.36,
-      roughness: 0.12,
-      metalness: 0.08,
-      reflectivity: 0.85,
+      opacity: 0.34,
+      roughness: 0.08,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      ior: 1.52,
+      reflectivity: 0.94,
+      envMapIntensity: 1.35,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -1352,14 +1654,13 @@ export class ExplodedBuildingScene {
     const yMid = 0.53;
     const half = 1.54;
 
-    // North (-Z) full plastered masonry shear wall with recessed reveal joints + base plinth
+    // North (-Z) full plastered masonry shear wall
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(half * 2, h, 0.14),
       this.matPlaster,
       [0, yMid, -half + 0.07],
-      { edgeOpacity: 0.38 },
     );
     this.addArchMesh(
       g,
@@ -1367,9 +1668,7 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(half * 2 + 0.04, 0.14, 0.16),
       this.matConcreteDark,
       [0, 0.07, -half + 0.07],
-      { edgeOpacity: 0.32 },
     );
-    // Horizontal industrial louver band inset near top of North wall
     for (let i = 0; i < 3; i++) {
       this.addArchMesh(
         g,
@@ -1377,18 +1676,17 @@ export class ExplodedBuildingScene {
         new THREE.BoxGeometry(2.4, 0.04, 0.16),
         this.matSteel,
         [0, 0.72 + i * 0.085, -half + 0.07],
-        { rotation: [0.32, 0, 0], edgeOpacity: 0.24 },
+        { rotation: [0.32, 0, 0], edgeOpacity: 0.09 },
       );
     }
 
-    // West (-X) plastered masonry wall with wide horizontal industrial window strip
+    // West (-X) plastered masonry wall with horizontal industrial window strip
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(0.14, 0.34, half * 2),
       this.matPlaster,
       [-half + 0.07, 0.17, 0],
-      { edgeOpacity: 0.36 },
     );
     this.addArchMesh(
       g,
@@ -1396,7 +1694,6 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(0.14, 0.24, half * 2),
       this.matPlaster,
       [-half + 0.07, 0.94, 0],
-      { edgeOpacity: 0.36 },
     );
     this.addArchMesh(
       g,
@@ -1404,7 +1701,7 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(0.04, 0.48, half * 2 - 0.18),
       glassMat,
       [-half + 0.07, 0.58, 0],
-      { castShadow: false, receiveShadow: false, edgeOpacity: 0.3 },
+      { castShadow: false, receiveShadow: false, edgeOpacity: 0.1 },
     );
     for (const mz of [-0.96, -0.32, 0.32, 0.96]) {
       this.addArchMesh(
@@ -1413,11 +1710,11 @@ export class ExplodedBuildingScene {
         new THREE.BoxGeometry(0.09, 0.48, 0.05),
         this.matAluminum,
         [-half + 0.07, 0.58, mz],
-        { edgeOpacity: 0.26 },
+        { skipEdges: true },
       );
     }
 
-    // South (+Z) partially cut-away glazed facade with plastered corner pier
+    // South (+Z) partially cut-away glazed facade
     const southWidth = 2.02;
     this.addArchMesh(
       g,
@@ -1439,7 +1736,7 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(southWidth - 0.06, 0.74, 0.04),
       glassMat,
       [-half + southWidth * 0.5, 0.53, half - 0.07],
-      { castShadow: false, receiveShadow: false, edgeOpacity: 0.3 },
+      { castShadow: false, receiveShadow: false, edgeOpacity: 0.1 },
     );
     for (const mx of [-1.42, -0.9, -0.38, 0.14, 0.46]) {
       this.addArchMesh(
@@ -1448,7 +1745,7 @@ export class ExplodedBuildingScene {
         new THREE.BoxGeometry(0.05, 0.74, 0.09),
         this.matAluminum,
         [mx, 0.53, half - 0.07],
-        { edgeOpacity: 0.26 },
+        { skipEdges: true },
       );
     }
 
@@ -1460,7 +1757,6 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(0.14, h, eastLen),
       this.matPlaster,
       [half - 0.07, yMid, -half + eastLen * 0.5],
-      { edgeOpacity: 0.38 },
     );
     for (let i = 0; i < 4; i++) {
       this.addArchMesh(
@@ -1469,18 +1765,17 @@ export class ExplodedBuildingScene {
         new THREE.BoxGeometry(0.17, 0.045, 1.38),
         this.matSteel,
         [half - 0.07, 0.36 + i * 0.12, -half + 0.88],
-        { rotation: [0, 0, 0.32], edgeOpacity: 0.24 },
+        { rotation: [0, 0, 0.32], edgeOpacity: 0.09 },
       );
     }
 
-    // Top perimeter weatherproofing metal flashing trim (back & left)
+    // Top perimeter weatherproofing metal flashing trim
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(half * 2 + 0.06, 0.05, 0.2),
       this.matSteel,
       [0, h - 0.025, -half + 0.07],
-      { edgeOpacity: 0.36 },
     );
     this.addArchMesh(
       g,
@@ -1488,10 +1783,9 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(0.2, 0.05, half * 2 + 0.06),
       this.matSteel,
       [-half + 0.07, h - 0.025, 0],
-      { edgeOpacity: 0.36 },
     );
 
-    // Cutaway edge highlight gasket in safety orange exposing plastered wall section
+    // Cutaway edge highlight gasket in safety orange
     this.addArchMesh(
       g,
       edges,
@@ -1508,6 +1802,8 @@ export class ExplodedBuildingScene {
       [half - 0.07, yMid, -half + eastLen],
       { skipEdges: true, castShadow: false },
     );
+
+    return this.attachInterTierAo(g, 3.16, 3.16, 1.064);
   }
 
   // Tier 05: Rooftop & MSPV Solar PV Array (Digos, Kidapawan, Isabela & Gapan)
@@ -1515,14 +1811,14 @@ export class ExplodedBuildingScene {
     g: THREE.Group,
     edges: TierEdgeRecord[],
   ): void {
-    // Roof slab with raised perimeter waterproof parapet curb (flush at local y=0..0.16)
+    // Roof slab with raised perimeter waterproof parapet curb
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(3.08, 0.16, 3.08),
       this.matConcreteLight,
       [0, 0.08, 0],
-      { edgeOpacity: 0.44 },
+      { edgeOpacity: 0.12 },
     );
     const curbH = 0.14;
     const curbT = 0.1;
@@ -1555,8 +1851,8 @@ export class ExplodedBuildingScene {
       [1.49, 0.16 + curbH * 0.5, 0],
     );
 
-    // 3 rows of MSPV tilted dark-blue crystalline Solar PV module arrays with galvanized rails & diagonal bracing
-    const tilt = 0.36; // ~21° optimal Philippine solar tilt
+    // 3 rows of MSPV tilted dark-blue crystalline Solar PV module arrays
+    const tilt = 0.36;
     const rowZs = [-0.9, -0.02, 0.86];
     const rowWidth = 2.48;
     const panelGeo = new THREE.BoxGeometry(0.58, 0.036, 0.66);
@@ -1565,7 +1861,7 @@ export class ExplodedBuildingScene {
     const panelMats = [
       this.matAluminum,
       this.matAluminum,
-      this.matPvPanel, // top crystalline surface
+      this.matPvPanel,
       this.matPvBack,
       this.matAluminum,
       this.matAluminum,
@@ -1575,7 +1871,6 @@ export class ExplodedBuildingScene {
       const rack = new THREE.Group();
       rack.position.set(-0.1, 0.16, rz);
 
-      // Front low galvanized legs & rear tall legs
       const legXs = [-1.1, -0.36, 0.36, 1.1];
       const frontY = 0.24;
       const rearY = 0.49;
@@ -1583,7 +1878,6 @@ export class ExplodedBuildingScene {
       const rearZ = -0.24;
 
       for (const lx of legXs) {
-        // Concrete ballast footing block
         this.addArchMesh(
           rack,
           edges,
@@ -1592,7 +1886,6 @@ export class ExplodedBuildingScene {
           [lx, 0.025, 0],
           { skipEdges: true },
         );
-        // Front vertical post
         this.addStrut(
           rack,
           this.matGalvanized,
@@ -1600,7 +1893,6 @@ export class ExplodedBuildingScene {
           new THREE.Vector3(lx, frontY, frontZ),
           0.038,
         );
-        // Rear vertical post
         this.addStrut(
           rack,
           this.matGalvanized,
@@ -1608,7 +1900,6 @@ export class ExplodedBuildingScene {
           new THREE.Vector3(lx, rearY, rearZ),
           0.038,
         );
-        // Diagonal structural bracing strut connecting front base to rear top
         this.addStrut(
           rack,
           this.matAluminum,
@@ -1618,7 +1909,6 @@ export class ExplodedBuildingScene {
         );
       }
 
-      // Cross X-bracing between outer bays on rear line for authentic MSPV frame read
       this.addStrut(
         rack,
         this.matGalvanized,
@@ -1634,7 +1924,6 @@ export class ExplodedBuildingScene {
         0.02,
       );
 
-      // Tilted purlin rail assembly + 4 crystalline PV modules
       const arrayPlane = new THREE.Group();
       arrayPlane.position.set(0, (frontY + rearY) * 0.5 + 0.03, 0);
       arrayPlane.rotation.x = tilt;
@@ -1654,32 +1943,32 @@ export class ExplodedBuildingScene {
         panel.receiveShadow = true;
         arrayPlane.add(panel);
 
-        // Crisp architectural edge around panel perimeter
+        // Subtle idle edge (0.12); flashes crisp safety orange on hover/selection
         const eGeo = new THREE.EdgesGeometry(panelGeo, 28);
-        const eColor = new THREE.Color(0x9fb4cc);
+        const eColor = new THREE.Color(0x9cb2c9);
         const eMat = new THREE.LineBasicMaterial({
           color: eColor,
           transparent: true,
-          opacity: 0.45,
+          opacity: 0.12,
         });
         const eLines = new THREE.LineSegments(eGeo, eMat);
         eLines.raycast = () => {};
         panel.add(eLines);
-        edges.push({ material: eMat, baseOpacity: 0.45, baseColor: eColor });
+        edges.push({ material: eMat, baseOpacity: 0.12, baseColor: eColor });
       }
 
       rack.add(arrayPlane);
       g.add(rack);
     }
 
-    // String Inverter Skid & DC Disconnect Switch on right edge
+    // String Inverter Skid & DC Disconnect Switch
     this.addArchMesh(
       g,
       edges,
       new THREE.BoxGeometry(0.24, 0.48, 0.48),
       this.matEnclosure,
       [1.28, 0.4, -0.9],
-      { edgeOpacity: 0.4 },
+      { edgeOpacity: 0.12 },
     );
     this.addArchMesh(
       g,
@@ -1689,7 +1978,6 @@ export class ExplodedBuildingScene {
       [1.38, 0.46, -0.9],
       { skipEdges: true, castShadow: false },
     );
-    // Surface DC conduit run connecting rows to inverter
     this.addArchMesh(
       g,
       edges,
@@ -1701,12 +1989,24 @@ export class ExplodedBuildingScene {
   }
 
   private applyExplosion(t: number): void {
+    // Inter-tier soft AO darkens naturally when assembled and fades smoothly as tiers separate
+    const interAoOpacity = (1 - smoothstep(0.0, 0.56, t)) * 0.42;
+
     for (const id of TIER_ORDER) {
       const entry = this.tiers.get(id);
       if (!entry) continue;
       entry.group.position.y = entry.assembledY + entry.explodedOffset * t;
+      if (entry.aoMaterial) {
+        entry.aoMaterial.opacity = interAoOpacity;
+      }
     }
-    this.guideLinesMat.opacity = clamp((t - 0.06) * 0.42, 0, 0.36);
+
+    // Grounded contact AO shadow decal responds dynamically to explosion distance
+    const aoScale = 4.65 + t * 2.15;
+    this.groundAoMesh.scale.set(aoScale, aoScale, 1);
+    this.groundAoMat.opacity = 0.54 - t * 0.26;
+
+    this.guideLinesMat.opacity = clamp((t - 0.06) * 0.34, 0, 0.28);
     this.targetCameraY = 0.52 + t * 0.65;
   }
 
@@ -1759,6 +2059,7 @@ export class ExplodedBuildingScene {
     const dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
+    this.domeResolutionUniform.value.set(width * dpr, height * dpr);
 
     const aspect = width / height;
     this.camera.aspect = aspect;
@@ -1862,7 +2163,8 @@ export class ExplodedBuildingScene {
       if (!entry || !match) continue;
 
       const toRemove = entry.group.children.filter(
-        (child) => child !== entry.frame.group,
+        (child) =>
+          child !== entry.frame.group && child.name !== "inter_tier_ao",
       );
       for (const child of toRemove) {
         entry.group.remove(child);
@@ -1876,19 +2178,19 @@ export class ExplodedBuildingScene {
         if (obj instanceof THREE.Mesh) {
           obj.castShadow = true;
           obj.receiveShadow = true;
-          const edgeGeo = new THREE.EdgesGeometry(obj.geometry, 26);
+          const edgeGeo = new THREE.EdgesGeometry(obj.geometry, 28);
           const baseColor = new THREE.Color(EDGE_INK);
           const edgeMat = new THREE.LineBasicMaterial({
             color: baseColor,
             transparent: true,
-            opacity: 0.34,
+            opacity: 0.11,
           });
           const lines = new THREE.LineSegments(edgeGeo, edgeMat);
           lines.raycast = () => {};
           obj.add(lines);
           entry.edges.push({
             material: edgeMat,
-            baseOpacity: 0.34,
+            baseOpacity: 0.11,
             baseColor,
           });
         }
