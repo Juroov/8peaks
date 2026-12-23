@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 
 interface ProjectMetric {
   label: string;
@@ -15,8 +16,14 @@ interface ProjectSpec {
   summary: string;
   beforeLabel: string;
   beforeSub: string;
+  beforePhoto: string;
+  beforeAlt: string;
+  beforePosition: string;
   afterLabel: string;
   afterSub: string;
+  afterPhoto: string;
+  afterAlt: string;
+  afterPosition: string;
   scopeTag: string;
   regionTag: string;
   metrics: [ProjectMetric, ProjectMetric, ProjectMetric, ProjectMetric];
@@ -32,8 +39,14 @@ const PROJECTS: readonly ProjectSpec[] = [
       "Subbase placement, grading, compaction, steel reinforcement, and formwork leading into finished PCCP concrete pavement and roadside drainage gutter.",
     beforeLabel: "STAGE 01 · SUBBASE & FORMWORK",
     beforeSub: "Graded subbase · rebar & gutter trench",
+    beforePhoto: "/projects/pccp-progress.jpg",
+    beforeAlt: "8PEAKS crew spreading road base aggregate and rebar work along MDC Cross Road in Plaridel, Bulacan",
+    beforePosition: "object-[50%_58%]",
     afterLabel: "STAGE 02 · COMPLETED PCCP",
     afterSub: "Jointed concrete lane · drainage gutter",
+    afterPhoto: "/projects/pccp-completed.jpg",
+    afterAlt: "Completed Portland Cement Concrete Pavement roadway and drainage curb in Plaridel, Bulacan",
+    afterPosition: "object-[50%_56%]",
     scopeTag: "CIVIL WORKS · PCCP",
     regionTag: "LUZON · AUGUST 2025",
     metrics: [
@@ -52,8 +65,14 @@ const PROJECTS: readonly ProjectSpec[] = [
       "Reinforced-concrete structural framing, steel reinforcement, metal-deck slab preparation, CHB masonry, scaffolding, and exterior plastering along Congressional Road.",
     beforeLabel: "STAGE 01 · FRAME & METAL DECK",
     beforeSub: "RC columns · rebar & deck staging",
+    beforePhoto: "/projects/building-rebar.jpg",
+    beforeAlt: "Slab rebar reinforcement and galvanized metal decking on the three-storey building in GMA, Cavite",
+    beforePosition: "object-center",
     afterLabel: "STAGE 02 · PLASTERED STRUCTURE",
     afterSub: "3-storey RC frame · CHB masonry finish",
+    afterPhoto: "/projects/building-masonry.jpg",
+    afterAlt: "Three-storey CHB masonry and plastering progress with exterior scaffolding in GMA, Cavite",
+    afterPosition: "object-center",
     scopeTag: "BUILDING · RC FRAME",
     regionTag: "LUZON · ONGOING",
     metrics: [
@@ -70,10 +89,16 @@ const PROJECTS: readonly ProjectSpec[] = [
     location: "Isabela & Nueva Ecija",
     summary:
       "Post excavation, foundation grouting, HDPE conduit trenching, DC cable laying, and galvanized MSPV structural bracing across Gamu, Peñaranda, and Gapan City.",
-    beforeLabel: "STAGE 01 · GROUT & HDPE TRENCH",
-    beforeSub: "Foundation posts · conduit excavation",
+    beforeLabel: "STAGE 01 · FOUNDATION GROUTING",
+    beforeSub: "Post alignment · grouted concrete collars",
+    beforePhoto: "/projects/grouting-gapan.jpg",
+    beforeAlt: "Completed concrete foundation grouting around a galvanized solar mounting post in Gapan City, Nueva Ecija",
+    beforePosition: "object-[50%_58%]",
     afterLabel: "STAGE 02 · BRACED MSPV FIELD",
     afterSub: "Aligned solar racks · module supports",
+    afterPhoto: "/projects/mspv-gapan.jpg",
+    afterAlt: "Aligned MSPV ground-mounted solar structure and diagonal galvanized bracing in Gapan City, Nueva Ecija",
+    afterPosition: "object-center",
     scopeTag: "SOLAR PV · MSPV",
     regionTag: "LUZON · 2026",
     metrics: [
@@ -563,6 +588,19 @@ export function TimelineComparison() {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [activeId, setActiveId] = useState<ProjectSpec["id"]>("pccp");
   const [split, setSplit] = useState<number>(48);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const urls = PROJECTS.flatMap((p) => [p.beforePhoto, p.afterPhoto]);
+    urls.forEach((src) => {
+      const img = new window.Image();
+      img.src = src;
+    });
+  }, []);
+
+  const markImageFailed = useCallback((key: string) => {
+    setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  }, []);
 
   const activeProject = useMemo(
     () => PROJECTS.find((p) => p.id === activeId) ?? PROJECTS[0],
@@ -675,26 +713,64 @@ export function TimelineComparison() {
 
           {/* Interactive Split-Screen Frame */}
           <div className="relative aspect-[16/10] md:aspect-[16/9] w-full overflow-hidden select-none bg-obsidian touch-pan-y">
-            {/* After Layer */}
+            {/* After Layer (Real Field Photo with SVG Fallback) */}
             <div className="absolute inset-0">
-              <ProjectSvgScene
-                projectId={activeProject.id}
-                mode="after"
-                uid={uid}
-              />
+              {failedImages[`${activeProject.id}-after`] ? (
+                <ProjectSvgScene
+                  projectId={activeProject.id}
+                  mode="after"
+                  uid={uid}
+                />
+              ) : (
+                  <Image
+                    key={`${activeProject.id}-after`}
+                    src={activeProject.afterPhoto}
+                    alt={activeProject.afterAlt}
+                    fill
+                    loading="eager"
+                    decoding="sync"
+                    sizes="(max-width: 768px) 100vw, 1240px"
+                    className={`object-cover ${activeProject.afterPosition} contrast-[1.04] saturate-[0.94]`}
+                    onError={() => markImageFailed(`${activeProject.id}-after`)}
+                  />
+              )}
             </div>
 
-            {/* Before Layer */}
+            {/* Before Layer (Real Field Photo with SVG Fallback, Hardware Clipped) */}
             <div
               className="absolute inset-0 will-change-[clip-path]"
               style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
             >
-              <ProjectSvgScene
-                projectId={activeProject.id}
-                mode="before"
-                uid={uid}
-              />
+              {failedImages[`${activeProject.id}-before`] ? (
+                <ProjectSvgScene
+                  projectId={activeProject.id}
+                  mode="before"
+                  uid={uid}
+                />
+              ) : (
+                  <Image
+                    key={`${activeProject.id}-before`}
+                    src={activeProject.beforePhoto}
+                    alt={activeProject.beforeAlt}
+                    fill
+                    loading="eager"
+                    decoding="sync"
+                    sizes="(max-width: 768px) 100vw, 1240px"
+                    className={`object-cover ${activeProject.beforePosition} contrast-[1.05] saturate-[0.88]`}
+                    onError={() => markImageFailed(`${activeProject.id}-before`)}
+                  />
+              )}
             </div>
+
+            {/* Architectural Legibility Scrims for Corner Metadata */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-obsidian/70 via-obsidian/28 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-obsidian/75 via-obsidian/25 to-transparent"
+            />
 
             {/* Corner State Labels */}
             <div

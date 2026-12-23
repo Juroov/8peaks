@@ -1,6 +1,9 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { disposeObject3D } from "@/lib/three/dispose";
 import {
+  applyArchitecturalWeathering,
   createArchitecturalEnvMap,
   createBrushedSteelTextures,
   createConcreteTextures,
@@ -8,6 +11,10 @@ import {
   createPavementTextures,
   createSoilGravelTextures,
 } from "@/lib/three/materials";
+import {
+  createCinemaPipeline,
+  type CinemaPipeline,
+} from "@/lib/three/postprocessing";
 import { loadOptionalGlb } from "@/lib/three/glbLoader";
 
 export type TierId =
@@ -76,10 +83,18 @@ const TIER_CONFIG: Record<
 };
 
 const BG_COLOR = 0xece9e2;
-const EDGE_INK = 0x222730;
+const EDGE_INK = 0x1e232b;
 const SAFETY_ORANGE = 0xff6b2b;
 const DEFAULT_YAW = -0.66;
 const SHADOW_Y = -3.72;
+
+// Initialize RectAreaLight LTC lookup tables once per module
+let rectAreaLightsInitialized = false;
+function ensureRectAreaLightsInit(): void {
+  if (rectAreaLightsInitialized) return;
+  RectAreaLightUniformsLib.init();
+  rectAreaLightsInitialized = true;
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -88,6 +103,17 @@ function clamp(value: number, min: number, max: number): number {
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
+}
+
+function roundedBox(
+  w: number,
+  h: number,
+  d: number,
+  radius = 0.022,
+  segments = 2,
+): RoundedBoxGeometry {
+  const safeRadius = Math.min(radius, Math.min(w, h, d) * 0.35);
+  return new RoundedBoxGeometry(w, h, d, segments, safeRadius);
 }
 
 function resolveTierId(obj: THREE.Object3D | null): TierId | null {
@@ -126,7 +152,6 @@ function createSolarPanelTextures(): {
   const bCtx = bumpCanvas.getContext("2d");
 
   if (ctx && bCtx) {
-    // Deep crystalline silicon albedo with subtle anti-reflective sheen shift
     const grad = ctx.createLinearGradient(0, 0, width, height);
     grad.addColorStop(0, "#0e203a");
     grad.addColorStop(0.48, "#163056");
@@ -155,7 +180,6 @@ function createSolarPanelTextures(): {
     const cellW = innerW / cols;
     const cellH = innerH / rows;
 
-    // Subtle per-cell tone nuance for photographic silicon realism
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const shade = ((r * 7 + c * 13) % 5) * 0.018;
@@ -194,7 +218,6 @@ function createSolarPanelTextures(): {
       bCtx.stroke();
     }
 
-    // Thin horizontal silver busbar lines inside each row
     ctx.strokeStyle = "rgba(182, 206, 230, 0.28)";
     ctx.lineWidth = 0.85;
     bCtx.strokeStyle = "#d8d8d8";
@@ -240,10 +263,10 @@ function createStudioCycloramaDome(): {
     depthWrite: false,
     fog: false,
     uniforms: {
-      uZenithColor: { value: new THREE.Color(0xfaf9f5) },
-      uHorizonColor: { value: new THREE.Color(0xece9e2) },
-      uSweepColor: { value: new THREE.Color(0xe4dfd5) },
-      uVignetteColor: { value: new THREE.Color(0xded9cf) },
+      uZenithColor: { value: new THREE.Color(0xf7f5f0) },
+      uHorizonColor: { value: new THREE.Color(0xeae6de) },
+      uSweepColor: { value: new THREE.Color(0xdfd9ce) },
+      uVignetteColor: { value: new THREE.Color(0xd7d0c4) },
       uResolution: resolutionUniform,
     },
     vertexShader: /* glsl */ `
@@ -272,25 +295,23 @@ function createStudioCycloramaDome(): {
         vec3 dir = normalize(vWorldDir);
         float y = dir.y;
 
-        // Soft overhead gallery key dome falloff into warm concrete horizon band
         float upMix = smoothstep(-0.08, 0.72, y);
         vec3 col = mix(uHorizonColor, uZenithColor, pow(upMix, 0.85));
 
-        // Subtle curved cyclorama floor sweep below horizon
         float downMix = smoothstep(0.02, -0.58, y);
         col = mix(col, uSweepColor, downMix * 0.72);
 
-        // Soft warm studio gallery hotspot aligned with the key light direction
+        // Soft studio gallery key glow calibrated for AgX rolloff
         vec3 keyDir = normalize(vec3(0.45, 0.72, 0.52));
         float keyGlow = pow(max(dot(dir, keyDir), 0.0), 4.0);
-        col = mix(col, vec3(0.995, 0.99, 0.975), keyGlow * 0.24);
+        col += vec3(0.14, 0.135, 0.125) * keyGlow;
 
-        // Centered radial corner vignette synced to actual canvas drawing buffer pixels
+        // Centered radial corner vignette synced to drawing buffer pixels
         vec2 ndc = (gl_FragCoord.xy / max(vec2(1.0), uResolution)) - 0.5;
-        float vig = smoothstep(0.32, 0.95, length(ndc * vec2(1.25, 1.35)));
-        col = mix(col, uVignetteColor, vig * 0.22);
+        float vig = smoothstep(0.32, 0.96, length(ndc * vec2(1.25, 1.35)));
+        col = mix(col, uVignetteColor, vig * 0.2);
 
-        // Micro-dithering to eliminate 8-bit gradient banding
+        // Fine micro-dithering to eliminate 8-bit gradient banding
         float dither = (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
         col += vec3(dither);
 
@@ -311,6 +332,7 @@ export class ExplodedBuildingScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
+  private readonly pipeline: CinemaPipeline;
   private readonly turntable: THREE.Group;
   private readonly envMap: THREE.Texture;
 
@@ -403,20 +425,26 @@ export class ExplodedBuildingScene {
     this.onHoverTier = options.onHoverTier;
     this.onContextLost = options.onContextLost;
 
-    // Renderer (using PCFShadowMap — Three.js r186+ canonical soft PCF filter with zero deprecation warnings)
+    // Renderer (canonical PCFShadowMap; postprocessing.ts disables toneMapping when AgX runs)
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: false, // SMAA Ultra handles crisp edge AA inside composer
       alpha: false,
       powerPreference: "high-performance",
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.03;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    // Scene + cyclorama studio dome backdrop + gentle depth fog
+    // Measure initial canvas size before pipeline creation
+    const host = this.canvas.parentElement ?? this.canvas;
+    const initWidth = Math.max(1, host.clientWidth);
+    const initHeight = Math.max(1, host.clientHeight);
+    this.isMobile = initWidth < 768;
+
+    // Scene + cyclorama studio dome backdrop + subtle depth fog
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(BG_COLOR);
     this.scene.fog = new THREE.Fog(BG_COLOR, 24, 48);
@@ -424,12 +452,12 @@ export class ExplodedBuildingScene {
     this.domeResolutionUniform = cyclorama.resolutionUniform;
     this.scene.add(cyclorama.mesh);
 
-    // HDR GLSL PMREM Studio Environment Map
+    // HDR GLSL PMREM Studio Environment Map (boosted softbox luminance peaks for AgX + Bloom)
     this.envMap = createArchitecturalEnvMap(this.renderer, "studio");
     this.scene.environment = this.envMap;
 
     // Camera (architectural telephoto focal length)
-    this.camera = new THREE.PerspectiveCamera(32, 1, 0.2, 85);
+    this.camera = new THREE.PerspectiveCamera(32, initWidth / initHeight, 0.2, 85);
 
     // Procedural PBR texture suites
     this.concreteTextures = createConcreteTextures();
@@ -547,6 +575,29 @@ export class ExplodedBuildingScene {
       metalness: 0.02,
       envMapIntensity: 0.65,
     });
+
+    // Subtle architectural weathering on concrete/CHB/plaster tiers (tier_01, tier_03, tier_04)
+    applyArchitecturalWeathering(this.matPavement, {
+      groundY: -2.0,
+      dampHeight: 0.55,
+      rainStrength: 0.16,
+    });
+    applyArchitecturalWeathering(this.matConcreteDark, {
+      groundY: -2.0,
+      dampHeight: 0.75,
+      rainStrength: 0.22,
+    });
+    applyArchitecturalWeathering(this.matChb, {
+      groundY: -0.9,
+      dampHeight: 0.45,
+      rainStrength: 0.26,
+    });
+    applyArchitecturalWeathering(this.matPlaster, {
+      groundY: -0.05,
+      dampHeight: 0.42,
+      rainStrength: 0.14,
+    });
+
     this.matSteel = new THREE.MeshStandardMaterial({
       color: 0x343a43,
       normalMap: this.steelTextures.normalMap,
@@ -561,28 +612,28 @@ export class ExplodedBuildingScene {
       normalMap: this.steelTextures.normalMap,
       normalScale: new THREE.Vector2(0.6, 0.6),
       roughnessMap: this.steelTextures.roughnessMap,
-      roughness: 0.36,
-      metalness: 0.82,
-      envMapIntensity: 1.25,
+      roughness: 0.34,
+      metalness: 0.84,
+      envMapIntensity: 1.28,
     });
     this.matAluminum = new THREE.MeshStandardMaterial({
       color: 0xd5dae0,
       normalMap: this.steelTextures.normalMap,
       normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: this.steelTextures.roughnessMap,
-      roughness: 0.28,
-      metalness: 0.86,
-      envMapIntensity: 1.3,
+      roughness: 0.26,
+      metalness: 0.88,
+      envMapIntensity: 1.35,
     });
     this.matHdpeBlack = new THREE.MeshStandardMaterial({
       color: 0x1d2127,
-      roughness: 0.48,
+      roughness: 0.46,
       metalness: 0.14,
       envMapIntensity: 0.95,
     });
     this.matSafety = new THREE.MeshStandardMaterial({
       color: SAFETY_ORANGE,
-      roughness: 0.38,
+      roughness: 0.36,
       metalness: 0.12,
       envMapIntensity: 1.0,
     });
@@ -591,22 +642,22 @@ export class ExplodedBuildingScene {
       normalMap: this.steelTextures.normalMap,
       normalScale: new THREE.Vector2(0.35, 0.35),
       roughnessMap: this.steelTextures.roughnessMap,
-      roughness: 0.32,
-      metalness: 0.88,
-      envMapIntensity: 1.3,
+      roughness: 0.3,
+      metalness: 0.9,
+      envMapIntensity: 1.32,
     });
-    // Physical Solar PV glass material with crisp studio clearcoat reflections
+    // Physical Solar PV glass material catching rectangular RectAreaLight softbox reflections
     this.matPvPanel = new THREE.MeshPhysicalMaterial({
       map: this.solarPanelTextures.map,
       bumpMap: this.solarPanelTextures.bumpMap,
       bumpScale: 0.008,
-      roughness: 0.16,
-      metalness: 0.42,
+      roughness: 0.14,
+      metalness: 0.44,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
+      clearcoatRoughness: 0.045,
       ior: 1.52,
       reflectivity: 0.96,
-      envMapIntensity: 1.45,
+      envMapIntensity: 1.48,
     });
     this.matPvBack = new THREE.MeshStandardMaterial({
       color: 0xcbd1d8,
@@ -640,12 +691,12 @@ export class ExplodedBuildingScene {
       normalMap: this.steelTextures.normalMap,
       normalScale: new THREE.Vector2(0.28, 0.28),
       roughnessMap: this.steelTextures.roughnessMap,
-      roughness: 0.36,
-      metalness: 0.52,
-      envMapIntensity: 1.15,
+      roughness: 0.34,
+      metalness: 0.56,
+      envMapIntensity: 1.2,
     });
 
-    // Studio lighting rig
+    // Studio lighting rig with real RectAreaLight softboxes
     this.setupLights();
 
     // Turntable root
@@ -653,7 +704,7 @@ export class ExplodedBuildingScene {
     this.turntable.rotation.y = this.currentYaw;
     this.scene.add(this.turntable);
 
-    // Ground shadow catcher + dynamic contact AO decal + datum grid
+    // Dynamic ground contact AO decal
     this.groundAoMat = new THREE.MeshBasicMaterial({
       map: this.contactShadowTex,
       transparent: true,
@@ -678,14 +729,25 @@ export class ExplodedBuildingScene {
     this.guideLinesMat = new THREE.LineBasicMaterial({
       color: 0x5c626d,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.16,
     });
     this.buildGuideRods();
 
-    // Build all 5 procedural tiers + inter-tier soft AO planes
+    // Build all 5 beveled procedural tiers + inter-tier soft AO planes
     this.buildAllTiers();
     this.applyExplosion(this.currentExplosion);
     this.updateTierHighlights();
+
+    // Cinema studio post-processing pipeline (N8AO + SMAA Ultra + AgX + subtle glint Bloom + Vignette)
+    this.pipeline = createCinemaPipeline({
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      width: initWidth,
+      height: initHeight,
+      isMobile: this.isMobile,
+      mode: "studio",
+    });
 
     // Initial sizing & cursor
     this.canvas.style.touchAction = "pan-y";
@@ -803,7 +865,6 @@ export class ExplodedBuildingScene {
       this.updateCameraPosition(1);
       this.renderOnce();
     });
-    const host = this.canvas.parentElement ?? this.canvas;
     this.resizeObserver.observe(host);
 
     // IntersectionObserver pauses rendering when scrolled off-screen
@@ -895,6 +956,7 @@ export class ExplodedBuildingScene {
     this.canvas.removeEventListener("pointercancel", this.handlePointerUp);
     this.canvas.removeEventListener("pointerleave", this.handlePointerLeave);
 
+    this.pipeline.dispose();
     disposeObject3D(this.scene);
     this.envMap.dispose();
 
@@ -945,10 +1007,14 @@ export class ExplodedBuildingScene {
   }
 
   private setupLights(): void {
-    const hemi = new THREE.HemisphereLight(0xfdfcf8, 0xc7c0b3, 0.96);
+    ensureRectAreaLightsInit();
+
+    // Balanced ambient sky/ground bounce so RectAreaLight softboxes carve rich sculptural form
+    const hemi = new THREE.HemisphereLight(0xfdfcf8, 0xc4bdb0, 0.72);
     this.scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff7ea, 1.72);
+    // Shadow-casting warm studio key directional light
+    const key = new THREE.DirectionalLight(0xfff6e8, 1.55);
     key.position.set(7.8, 12.6, 8.8);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -963,13 +1029,22 @@ export class ExplodedBuildingScene {
     key.shadow.radius = 4;
     this.scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0xd7e4f2, 0.62);
+    // Real RectAreaLight softbox #1: Overhead warm-neutral gallery softbox
+    const softboxOverhead = new THREE.RectAreaLight(0xfff8ed, 4.4, 9.5, 6.5);
+    softboxOverhead.position.set(3.2, 10.6, 4.0);
+    softboxOverhead.lookAt(0, 0.6, 0);
+    this.scene.add(softboxOverhead);
+
+    // Real RectAreaLight softbox #2: Cool side fill card for crisp rectangular glass/PV glints
+    const softboxFill = new THREE.RectAreaLight(0xd9e8f8, 2.9, 6.5, 8.0);
+    softboxFill.position.set(-8.8, 4.6, 3.8);
+    softboxFill.lookAt(0, 0.4, 0);
+    this.scene.add(softboxFill);
+
+    // Subtle cool rim directional light separating dark metals from the cyclorama
+    const rim = new THREE.DirectionalLight(0xd7e4f2, 0.42);
     rim.position.set(-8.5, 6.8, -7.2);
     this.scene.add(rim);
-
-    const bounce = new THREE.DirectionalLight(0xf4eadb, 0.36);
-    bounce.position.set(0, -5.5, 5.5);
-    this.scene.add(bounce);
   }
 
   private buildDatumFloor(): void {
@@ -982,7 +1057,6 @@ export class ExplodedBuildingScene {
     shadowPlane.receiveShadow = true;
     this.scene.add(shadowPlane);
 
-    // Subtle architectural drafting crosshair + datum ring
     const ringPts: number[] = [];
     const segments = 64;
     const r = 3.15;
@@ -1020,7 +1094,7 @@ export class ExplodedBuildingScene {
       new THREE.LineBasicMaterial({
         color: 0xbcb7ad,
         transparent: true,
-        opacity: 0.48,
+        opacity: 0.44,
       }),
     );
     this.turntable.add(gridLine);
@@ -1102,11 +1176,11 @@ export class ExplodedBuildingScene {
     if (!options?.skipEdges) {
       const edgeGeo = new THREE.EdgesGeometry(
         geometry,
-        options?.edgeThreshold ?? 26,
+        options?.edgeThreshold ?? 32,
       );
       const baseColor = new THREE.Color(options?.edgeColor ?? EDGE_INK);
-      // Softened idle linework (0.08–0.13) so PBR shading & shadows lead the silhouette
-      const baseOpacity = Math.min(0.13, options?.edgeOpacity ?? 0.11);
+      // Whisper-fine idle linework (0.05–0.08) so N8AO + bevels + softboxes lead
+      const baseOpacity = clamp(options?.edgeOpacity ?? 0.065, 0.05, 0.08);
       const edgeMat = new THREE.LineBasicMaterial({
         color: baseColor,
         transparent: true,
@@ -1130,7 +1204,7 @@ export class ExplodedBuildingScene {
     const delta = new THREE.Vector3().subVectors(b, a);
     const len = delta.length();
     if (len < 0.001) return;
-    const geom = new THREE.BoxGeometry(thickness, len, thickness);
+    const geom = roundedBox(thickness, len, thickness, thickness * 0.16, 1);
     const mesh = new THREE.Mesh(geom, material);
     mesh.position.addVectors(a, b).multiplyScalar(0.5);
     mesh.quaternion.setFromUnitVectors(
@@ -1237,24 +1311,24 @@ export class ExplodedBuildingScene {
     g: THREE.Group,
     edges: TierEdgeRecord[],
   ): THREE.MeshBasicMaterial {
-    // Compacted aggregate subbase layer (bottom = -0.34)
+    // Compacted aggregate subbase layer (beveled)
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.48, 0.24, 3.48),
+      roundedBox(3.48, 0.24, 3.48, 0.025, 2),
       this.matSoil,
       [0, -0.22, 0],
-      { edgeOpacity: 0.1 },
+      { edgeOpacity: 0.06 },
     );
 
-    // Broom-finished PCCP concrete roadway / industrial slab
+    // Broom-finished PCCP concrete roadway / industrial slab (beveled)
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.26, 0.28, 2.78),
+      roundedBox(3.26, 0.28, 2.78, 0.024, 2),
       this.matPavement,
       [0, 0.04, -0.24],
-      { edgeOpacity: 0.12 },
+      { edgeOpacity: 0.075 },
     );
 
     // PCCP saw-cut expansion joints on top of slab
@@ -1262,7 +1336,7 @@ export class ExplodedBuildingScene {
       this.addArchMesh(
         g,
         edges,
-        new THREE.BoxGeometry(0.024, 0.012, 2.76),
+        new THREE.BoxGeometry(0.024, 0.012, 2.74),
         this.matSteel,
         [x, 0.184, -0.24],
         { skipEdges: true, castShadow: false },
@@ -1271,7 +1345,7 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.24, 0.012, 0.024),
+      new THREE.BoxGeometry(3.22, 0.012, 0.024),
       this.matSteel,
       [0, 0.184, -0.24],
       { skipEdges: true, castShadow: false },
@@ -1281,22 +1355,22 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.26, 0.12, 0.5),
+      roundedBox(3.26, 0.12, 0.5, 0.016, 2),
       this.matConcreteDark,
       [0, -0.04, 1.38],
-      { edgeOpacity: 0.11 },
+      { edgeOpacity: 0.06 },
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.26, 0.24, 0.08),
+      roundedBox(3.26, 0.24, 0.08, 0.014, 2),
       this.matConcreteMid,
       [0, 0.06, 1.59],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.26, 0.24, 0.08),
+      roundedBox(3.26, 0.24, 0.08, 0.014, 2),
       this.matConcreteMid,
       [0, 0.06, 1.17],
     );
@@ -1317,21 +1391,21 @@ export class ExplodedBuildingScene {
     }
 
     // 4×3 Grouted steel foundation post collars
-    const groutFootGeo = new THREE.CylinderGeometry(0.14, 0.19, 0.38, 12);
-    const groutPadGeo = new THREE.BoxGeometry(0.32, 0.08, 0.32);
-    const postStubGeo = new THREE.BoxGeometry(0.095, 0.24, 0.095);
-    const collarGeo = new THREE.CylinderGeometry(0.115, 0.115, 0.035, 12);
+    const groutFootGeo = new THREE.CylinderGeometry(0.14, 0.19, 0.38, 16);
+    const groutPadGeo = roundedBox(0.32, 0.08, 0.32, 0.016, 2);
+    const postStubGeo = roundedBox(0.095, 0.24, 0.095, 0.012, 1);
+    const collarGeo = new THREE.CylinderGeometry(0.115, 0.115, 0.035, 16);
 
     const xs = [-1.22, -0.4, 0.4, 1.22];
     const zs = [-1.18, -0.24, 0.7];
     for (const x of xs) {
       for (const z of zs) {
         this.addArchMesh(g, edges, groutFootGeo, this.matGrout, [x, -0.28, z], {
-          edgeThreshold: 38,
-          edgeOpacity: 0.08,
+          edgeThreshold: 40,
+          edgeOpacity: 0.05,
         });
         this.addArchMesh(g, edges, groutPadGeo, this.matGrout, [x, 0.22, z], {
-          edgeOpacity: 0.1,
+          edgeOpacity: 0.06,
         });
         this.addArchMesh(
           g,
@@ -1339,7 +1413,7 @@ export class ExplodedBuildingScene {
           postStubGeo,
           this.matGalvanized,
           [x, 0.34, z],
-          { edgeOpacity: 0.1 },
+          { edgeOpacity: 0.06 },
         );
         this.addArchMesh(g, edges, collarGeo, this.matSafety, [x, 0.275, z], {
           skipEdges: true,
@@ -1356,34 +1430,34 @@ export class ExplodedBuildingScene {
     g: THREE.Group,
     edges: TierEdgeRecord[],
   ): THREE.MeshBasicMaterial {
-    // Open trench cutaway soil/gravel bedding base
+    // Open trench cutaway soil/gravel bedding base (beveled)
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.2, 0.14, 3.2),
+      roundedBox(3.2, 0.14, 3.2, 0.022, 2),
       this.matSoil,
       [0, 0.07, 0],
-      { edgeOpacity: 0.1 },
+      { edgeOpacity: 0.06 },
     );
 
-    // Concrete trench curbing
+    // Concrete trench curbing (beveled)
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.2, 0.26, 0.2),
+      roundedBox(3.2, 0.26, 0.2, 0.022, 2),
       this.matConcreteMid,
       [0, 0.27, -1.5],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.2, 0.26, 3.0),
+      roundedBox(0.2, 0.26, 3.0, 0.022, 2),
       this.matConcreteMid,
       [-1.5, 0.27, 0.1],
     );
 
     // Corner transfer piers supporting tier_03
-    const pierGeo = new THREE.BoxGeometry(0.24, 0.48, 0.24);
+    const pierGeo = roundedBox(0.24, 0.48, 0.24, 0.022, 2);
     for (const [x, z] of [
       [-1.34, -1.34],
       [1.34, -1.34],
@@ -1392,8 +1466,8 @@ export class ExplodedBuildingScene {
     ]) {
       this.addArchMesh(g, edges, pierGeo, this.matConcreteLight, [x, 0.38, z]);
     }
-    const capX = new THREE.BoxGeometry(2.92, 0.06, 0.12);
-    const capZ = new THREE.BoxGeometry(0.12, 0.06, 2.92);
+    const capX = roundedBox(2.92, 0.06, 0.12, 0.01, 1);
+    const capZ = roundedBox(0.12, 0.06, 2.92, 0.01, 1);
     this.addArchMesh(g, edges, capX, this.matSteel, [0, 0.59, -1.34]);
     this.addArchMesh(g, edges, capX, this.matSteel, [0, 0.59, 1.34]);
     this.addArchMesh(g, edges, capZ, this.matSteel, [-1.34, 0.59, 0]);
@@ -1410,7 +1484,7 @@ export class ExplodedBuildingScene {
     );
 
     // Parallel routed HDPE conduits along X-axis
-    const pipeXGeo = new THREE.CylinderGeometry(0.068, 0.068, 2.68, 16);
+    const pipeXGeo = new THREE.CylinderGeometry(0.068, 0.068, 2.68, 18);
     const xPipeConfigs: { z: number; y: number; mat: THREE.Material }[] = [
       { z: -0.22, y: 0.25, mat: this.matSafety },
       { z: -0.02, y: 0.25, mat: this.matHdpeBlack },
@@ -1426,7 +1500,7 @@ export class ExplodedBuildingScene {
     }
 
     // Cross-trench Z-axis feeder conduits
-    const pipeZGeo = new THREE.CylinderGeometry(0.058, 0.058, 1.56, 14);
+    const pipeZGeo = new THREE.CylinderGeometry(0.058, 0.058, 1.56, 16);
     for (const [x, mat] of [
       [-0.78, this.matHdpeBlack],
       [-0.58, this.matSafety],
@@ -1440,7 +1514,7 @@ export class ExplodedBuildingScene {
     }
 
     // Exposed DC copper feeder risers
-    const riserGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.28, 10);
+    const riserGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.28, 12);
     for (const dx of [-0.14, 0, 0.14]) {
       this.addArchMesh(
         g,
@@ -1453,19 +1527,19 @@ export class ExplodedBuildingScene {
     }
 
     // Conduit saddle clamps
-    const clampGeo = new THREE.BoxGeometry(0.08, 0.16, 1.02);
+    const clampGeo = roundedBox(0.08, 0.16, 1.02, 0.012, 1);
     for (const cx of [-1.02, -0.1, 0.82]) {
       this.addArchMesh(g, edges, clampGeo, this.matSteel, [cx, 0.24, 0.18]);
     }
 
-    // Primary Inverter Tie-In Junction Box
+    // Primary Inverter Tie-In Junction Box (beveled enclosure)
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.76, 0.44, 0.48),
+      roundedBox(0.76, 0.44, 0.48, 0.028, 2),
       this.matEnclosure,
       [0.46, 0.36, -0.94],
-      { edgeOpacity: 0.12 },
+      { edgeOpacity: 0.075 },
     );
     this.addArchMesh(
       g,
@@ -1476,18 +1550,18 @@ export class ExplodedBuildingScene {
       { skipEdges: true, castShadow: false },
     );
 
-    // Secondary Concrete Pull Vault
+    // Secondary Concrete Pull Vault (beveled)
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.56, 0.32, 0.56),
+      roundedBox(0.56, 0.32, 0.56, 0.024, 2),
       this.matConcreteMid,
       [-0.74, 0.3, 0.94],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.46, 0.04, 0.46),
+      roundedBox(0.46, 0.04, 0.46, 0.01, 1),
       this.matSteel,
       [-0.74, 0.47, 0.94],
     );
@@ -1500,8 +1574,8 @@ export class ExplodedBuildingScene {
     g: THREE.Group,
     edges: TierEdgeRecord[],
   ): THREE.MeshBasicMaterial {
-    // 12 reinforced-concrete structural columns
-    const colGeo = new THREE.BoxGeometry(0.16, 0.68, 0.16);
+    // 12 beveled reinforced-concrete structural columns
+    const colGeo = roundedBox(0.16, 0.68, 0.16, 0.016, 2);
     const colGrid = [-1.32, -0.44, 0.44, 1.32];
     for (const x of colGrid) {
       for (const z of colGrid) {
@@ -1514,14 +1588,14 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(1.74, 0.62, 0.16),
+      roundedBox(1.74, 0.62, 0.16, 0.016, 2),
       this.matChb,
       [-0.44, 0.31, -1.32],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.16, 0.62, 1.74),
+      roundedBox(0.16, 0.62, 1.74, 0.016, 2),
       this.matChb,
       [-1.32, 0.31, -0.44],
     );
@@ -1536,17 +1610,17 @@ export class ExplodedBuildingScene {
       );
     }
 
-    // Central RC shear core
+    // Central beveled RC shear core block
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.86, 0.68, 0.86),
+      roundedBox(0.86, 0.68, 0.86, 0.026, 2),
       this.matConcreteDark,
       [0, 0.34, 0],
     );
 
     // Corrugated steel metal-deck ribs
-    const primaryBeamGeo = new THREE.BoxGeometry(2.96, 0.11, 0.12);
+    const primaryBeamGeo = roundedBox(2.96, 0.11, 0.12, 0.012, 1);
     for (const z of [-1.32, -0.44, 0.44, 1.32]) {
       this.addArchMesh(g, edges, primaryBeamGeo, this.matConcreteMid, [0, 0.62, z]);
     }
@@ -1557,27 +1631,27 @@ export class ExplodedBuildingScene {
       });
     }
 
-    // Concrete topping slab (partially cut away on front-right)
+    // Concrete topping slab (beveled, partially cut away on front-right)
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.04, 0.14, 2.02),
+      roundedBox(3.04, 0.14, 2.02, 0.018, 2),
       this.matConcreteLight,
       [0, 0.77, -0.51],
-      { edgeOpacity: 0.12 },
+      { edgeOpacity: 0.075 },
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(2.02, 0.14, 1.02),
+      roundedBox(2.02, 0.14, 1.02, 0.018, 2),
       this.matConcreteLight,
       [-0.51, 0.77, 1.01],
-      { edgeOpacity: 0.12 },
+      { edgeOpacity: 0.075 },
     );
 
     // Exposed rebar mesh grid inside cutaway
-    const barXGeo = new THREE.CylinderGeometry(0.013, 0.013, 1.0, 6);
-    const barZGeo = new THREE.CylinderGeometry(0.013, 0.013, 1.0, 6);
+    const barXGeo = new THREE.CylinderGeometry(0.013, 0.013, 1.0, 8);
+    const barZGeo = new THREE.CylinderGeometry(0.013, 0.013, 1.0, 8);
     for (let i = 0; i < 6; i++) {
       const z = 0.56 + i * 0.16;
       this.addArchMesh(g, edges, barXGeo, this.matCopper, [0.98, 0.76, z], {
@@ -1595,20 +1669,20 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(1.04, 0.14, 0.08),
+      roundedBox(1.04, 0.14, 0.08, 0.014, 2),
       this.matConcreteMid,
       [1.0, 0.77, 1.48],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.08, 0.14, 1.04),
+      roundedBox(0.08, 0.14, 1.04, 0.014, 2),
       this.matConcreteMid,
       [1.48, 0.77, 1.0],
     );
 
     // Safety-orange column rebar dowels
-    const dowelGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.24, 6);
+    const dowelGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8);
     for (const [dx, dz] of [
       [-0.04, -0.04],
       [0.04, -0.04],
@@ -1638,13 +1712,13 @@ export class ExplodedBuildingScene {
       color: 0xbcd0dd,
       transparent: true,
       opacity: 0.34,
-      roughness: 0.08,
+      roughness: 0.06,
       metalness: 0.1,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.035,
       ior: 1.52,
-      reflectivity: 0.94,
-      envMapIntensity: 1.35,
+      reflectivity: 0.96,
+      envMapIntensity: 1.42,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -1654,18 +1728,18 @@ export class ExplodedBuildingScene {
     const yMid = 0.53;
     const half = 1.54;
 
-    // North (-Z) full plastered masonry shear wall
+    // North (-Z) full beveled plastered masonry shear wall
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(half * 2, h, 0.14),
+      roundedBox(half * 2, h, 0.14, 0.018, 2),
       this.matPlaster,
       [0, yMid, -half + 0.07],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(half * 2 + 0.04, 0.14, 0.16),
+      roundedBox(half * 2 + 0.04, 0.14, 0.16, 0.016, 2),
       this.matConcreteDark,
       [0, 0.07, -half + 0.07],
     );
@@ -1676,7 +1750,7 @@ export class ExplodedBuildingScene {
         new THREE.BoxGeometry(2.4, 0.04, 0.16),
         this.matSteel,
         [0, 0.72 + i * 0.085, -half + 0.07],
-        { rotation: [0.32, 0, 0], edgeOpacity: 0.09 },
+        { rotation: [0.32, 0, 0], edgeOpacity: 0.05 },
       );
     }
 
@@ -1684,14 +1758,14 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.14, 0.34, half * 2),
+      roundedBox(0.14, 0.34, half * 2, 0.018, 2),
       this.matPlaster,
       [-half + 0.07, 0.17, 0],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.14, 0.24, half * 2),
+      roundedBox(0.14, 0.24, half * 2, 0.018, 2),
       this.matPlaster,
       [-half + 0.07, 0.94, 0],
     );
@@ -1701,13 +1775,13 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(0.04, 0.48, half * 2 - 0.18),
       glassMat,
       [-half + 0.07, 0.58, 0],
-      { castShadow: false, receiveShadow: false, edgeOpacity: 0.1 },
+      { castShadow: false, receiveShadow: false, edgeOpacity: 0.06 },
     );
     for (const mz of [-0.96, -0.32, 0.32, 0.96]) {
       this.addArchMesh(
         g,
         edges,
-        new THREE.BoxGeometry(0.09, 0.48, 0.05),
+        roundedBox(0.09, 0.48, 0.05, 0.008, 1),
         this.matAluminum,
         [-half + 0.07, 0.58, mz],
         { skipEdges: true },
@@ -1719,14 +1793,14 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(southWidth, 0.16, 0.14),
+      roundedBox(southWidth, 0.16, 0.14, 0.016, 2),
       this.matPlaster,
       [-half + southWidth * 0.5, 0.08, half - 0.07],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(southWidth, 0.16, 0.14),
+      roundedBox(southWidth, 0.16, 0.14, 0.016, 2),
       this.matPlaster,
       [-half + southWidth * 0.5, 0.98, half - 0.07],
     );
@@ -1736,13 +1810,13 @@ export class ExplodedBuildingScene {
       new THREE.BoxGeometry(southWidth - 0.06, 0.74, 0.04),
       glassMat,
       [-half + southWidth * 0.5, 0.53, half - 0.07],
-      { castShadow: false, receiveShadow: false, edgeOpacity: 0.1 },
+      { castShadow: false, receiveShadow: false, edgeOpacity: 0.06 },
     );
     for (const mx of [-1.42, -0.9, -0.38, 0.14, 0.46]) {
       this.addArchMesh(
         g,
         edges,
-        new THREE.BoxGeometry(0.05, 0.74, 0.09),
+        roundedBox(0.05, 0.74, 0.09, 0.008, 1),
         this.matAluminum,
         [mx, 0.53, half - 0.07],
         { skipEdges: true },
@@ -1754,7 +1828,7 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.14, h, eastLen),
+      roundedBox(0.14, h, eastLen, 0.018, 2),
       this.matPlaster,
       [half - 0.07, yMid, -half + eastLen * 0.5],
     );
@@ -1765,22 +1839,22 @@ export class ExplodedBuildingScene {
         new THREE.BoxGeometry(0.17, 0.045, 1.38),
         this.matSteel,
         [half - 0.07, 0.36 + i * 0.12, -half + 0.88],
-        { rotation: [0, 0, 0.32], edgeOpacity: 0.09 },
+        { rotation: [0, 0, 0.32], edgeOpacity: 0.05 },
       );
     }
 
-    // Top perimeter weatherproofing metal flashing trim
+    // Top perimeter weatherproofing metal flashing trim (beveled)
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(half * 2 + 0.06, 0.05, 0.2),
+      roundedBox(half * 2 + 0.06, 0.05, 0.2, 0.01, 1),
       this.matSteel,
       [0, h - 0.025, -half + 0.07],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.2, 0.05, half * 2 + 0.06),
+      roundedBox(0.2, 0.05, half * 2 + 0.06, 0.01, 1),
       this.matSteel,
       [-half + 0.07, h - 0.025, 0],
     );
@@ -1811,42 +1885,42 @@ export class ExplodedBuildingScene {
     g: THREE.Group,
     edges: TierEdgeRecord[],
   ): void {
-    // Roof slab with raised perimeter waterproof parapet curb
+    // Beveled roof slab with raised waterproof parapet curbs
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.08, 0.16, 3.08),
+      roundedBox(3.08, 0.16, 3.08, 0.022, 2),
       this.matConcreteLight,
       [0, 0.08, 0],
-      { edgeOpacity: 0.12 },
+      { edgeOpacity: 0.075 },
     );
     const curbH = 0.14;
     const curbT = 0.1;
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.08, curbH, curbT),
+      roundedBox(3.08, curbH, curbT, 0.016, 2),
       this.matConcreteMid,
       [0, 0.16 + curbH * 0.5, -1.49],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(3.08, curbH, curbT),
+      roundedBox(3.08, curbH, curbT, 0.016, 2),
       this.matConcreteMid,
       [0, 0.16 + curbH * 0.5, 1.49],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(curbT, curbH, 2.88),
+      roundedBox(curbT, curbH, 2.88, 0.016, 2),
       this.matConcreteMid,
       [-1.49, 0.16 + curbH * 0.5, 0],
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(curbT, curbH, 2.88),
+      roundedBox(curbT, curbH, 2.88, 0.016, 2),
       this.matConcreteMid,
       [1.49, 0.16 + curbH * 0.5, 0],
     );
@@ -1856,7 +1930,7 @@ export class ExplodedBuildingScene {
     const rowZs = [-0.9, -0.02, 0.86];
     const rowWidth = 2.48;
     const panelGeo = new THREE.BoxGeometry(0.58, 0.036, 0.66);
-    const railGeo = new THREE.BoxGeometry(rowWidth, 0.038, 0.042);
+    const railGeo = roundedBox(rowWidth, 0.038, 0.042, 0.008, 1);
 
     const panelMats = [
       this.matAluminum,
@@ -1881,7 +1955,7 @@ export class ExplodedBuildingScene {
         this.addArchMesh(
           rack,
           edges,
-          new THREE.BoxGeometry(0.14, 0.05, 0.66),
+          roundedBox(0.14, 0.05, 0.66, 0.01, 1),
           this.matGrout,
           [lx, 0.025, 0],
           { skipEdges: true },
@@ -1943,37 +2017,37 @@ export class ExplodedBuildingScene {
         panel.receiveShadow = true;
         arrayPlane.add(panel);
 
-        // Subtle idle edge (0.12); flashes crisp safety orange on hover/selection
+        // Whisper-fine idle edge (0.07); flashes crisp safety orange on hover/selection
         const eGeo = new THREE.EdgesGeometry(panelGeo, 28);
         const eColor = new THREE.Color(0x9cb2c9);
         const eMat = new THREE.LineBasicMaterial({
           color: eColor,
           transparent: true,
-          opacity: 0.12,
+          opacity: 0.07,
         });
         const eLines = new THREE.LineSegments(eGeo, eMat);
         eLines.raycast = () => {};
         panel.add(eLines);
-        edges.push({ material: eMat, baseOpacity: 0.12, baseColor: eColor });
+        edges.push({ material: eMat, baseOpacity: 0.07, baseColor: eColor });
       }
 
       rack.add(arrayPlane);
       g.add(rack);
     }
 
-    // String Inverter Skid & DC Disconnect Switch
+    // Beveled String Inverter Skid & DC Disconnect Switch
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.24, 0.48, 0.48),
+      roundedBox(0.24, 0.48, 0.48, 0.024, 2),
       this.matEnclosure,
       [1.28, 0.4, -0.9],
-      { edgeOpacity: 0.12 },
+      { edgeOpacity: 0.075 },
     );
     this.addArchMesh(
       g,
       edges,
-      new THREE.BoxGeometry(0.06, 0.16, 0.14),
+      roundedBox(0.06, 0.16, 0.14, 0.01, 1),
       this.matSafety,
       [1.38, 0.46, -0.9],
       { skipEdges: true, castShadow: false },
@@ -1981,7 +2055,7 @@ export class ExplodedBuildingScene {
     this.addArchMesh(
       g,
       edges,
-      new THREE.CylinderGeometry(0.025, 0.025, 1.9, 8),
+      new THREE.CylinderGeometry(0.025, 0.025, 1.9, 10),
       this.matSafety,
       [1.22, 0.2, 0.0],
       { rotation: [Math.PI / 2, 0, 0], skipEdges: true },
@@ -1989,7 +2063,6 @@ export class ExplodedBuildingScene {
   }
 
   private applyExplosion(t: number): void {
-    // Inter-tier soft AO darkens naturally when assembled and fades smoothly as tiers separate
     const interAoOpacity = (1 - smoothstep(0.0, 0.56, t)) * 0.42;
 
     for (const id of TIER_ORDER) {
@@ -2001,12 +2074,11 @@ export class ExplodedBuildingScene {
       }
     }
 
-    // Grounded contact AO shadow decal responds dynamically to explosion distance
     const aoScale = 4.65 + t * 2.15;
     this.groundAoMesh.scale.set(aoScale, aoScale, 1);
-    this.groundAoMat.opacity = 0.54 - t * 0.26;
+    this.groundAoMat.opacity = 0.52 - t * 0.26;
 
-    this.guideLinesMat.opacity = clamp((t - 0.06) * 0.34, 0, 0.28);
+    this.guideLinesMat.opacity = clamp((t - 0.06) * 0.28, 0, 0.22);
     this.targetCameraY = 0.52 + t * 0.65;
   }
 
@@ -2059,13 +2131,13 @@ export class ExplodedBuildingScene {
     const dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
+    this.pipeline.setSize(width, height);
     this.domeResolutionUniform.value.set(width * dpr, height * dpr);
 
     const aspect = width / height;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
 
-    // Gently pull camera back on tall/narrow mobile viewports
     this.baseDistance = aspect < 0.85 ? 14.5 : aspect < 1.15 ? 12.2 : 10.6;
   }
 
@@ -2081,7 +2153,7 @@ export class ExplodedBuildingScene {
 
   private renderOnce(): void {
     if (this.isDisposed) return;
-    this.renderer.render(this.scene, this.camera);
+    this.pipeline.render();
   }
 
   private renderOrKick(): void {
@@ -2141,7 +2213,7 @@ export class ExplodedBuildingScene {
     this.applyExplosion(this.currentExplosion);
     this.turntable.rotation.y = this.currentYaw;
     this.updateCameraPosition(alpha);
-    this.renderer.render(this.scene, this.camera);
+    this.pipeline.render(dt);
 
     if (keepGoing) {
       this.rafId = requestAnimationFrame(this.tick);
@@ -2178,19 +2250,19 @@ export class ExplodedBuildingScene {
         if (obj instanceof THREE.Mesh) {
           obj.castShadow = true;
           obj.receiveShadow = true;
-          const edgeGeo = new THREE.EdgesGeometry(obj.geometry, 28);
+          const edgeGeo = new THREE.EdgesGeometry(obj.geometry, 32);
           const baseColor = new THREE.Color(EDGE_INK);
           const edgeMat = new THREE.LineBasicMaterial({
             color: baseColor,
             transparent: true,
-            opacity: 0.11,
+            opacity: 0.065,
           });
           const lines = new THREE.LineSegments(edgeGeo, edgeMat);
           lines.raycast = () => {};
           obj.add(lines);
           entry.edges.push({
             material: edgeMat,
-            baseOpacity: 0.11,
+            baseOpacity: 0.065,
             baseColor,
           });
         }

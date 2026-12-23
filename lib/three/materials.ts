@@ -945,16 +945,16 @@ export function createArchitecturalEnvMap(
       vec3 sky = mix(midSky, zenith, pow(up, 0.58));
       sky = mix(horizon, sky, smoothstep(-0.02, 0.34, h));
 
-      // Golden-hour solar Mie lobe & crisp disc highlight
+      // Golden-hour solar Mie lobe & crisp HDR disc highlight for AgX + Bloom
       vec3 sunDir = normalize(vec3(0.68, 0.18, -0.71));
       float sunDot = max(dot(d, sunDir), 0.0);
-      sky += vec3(3.4, 1.7, 0.72) * pow(sunDot, 10.0) * 0.65;
-      sky += vec3(6.5, 4.2, 2.4) * pow(sunDot, 96.0);
+      sky += vec3(4.2, 2.0, 0.85) * pow(sunDot, 9.0) * 0.72;
+      sky += vec3(9.4, 5.6, 2.9) * pow(sunDot, 72.0);
 
       // Opposite cool twilight fill softbox for balanced architectural rims
       vec3 coolDir = normalize(vec3(-0.62, 0.42, 0.66));
       float coolDot = max(dot(d, coolDir), 0.0);
-      sky += vec3(0.55, 0.85, 1.35) * pow(coolDot, 5.0) * 0.9;
+      sky += vec3(0.65, 0.96, 1.5) * pow(coolDot, 5.0) * 0.95;
 
       // Ground hemisphere with subtle warm city bounce
       vec3 ground = mix(vec3(0.09, 0.10, 0.13), vec3(0.32, 0.22, 0.15), smoothstep(-0.45, 0.0, h));
@@ -978,25 +978,25 @@ export function createArchitecturalEnvMap(
         ? mix(horizon, zenith, pow(h, 0.65))
         : mix(horizon, ground, smoothstep(0.0, -0.55, h));
 
-      // Overhead crisp rectangular skylight softbox
+      // Overhead crisp HDR rectangular skylight softbox (peaks > 4.5 for AgX glints)
       vec3 boxTop = abs(d / max(d.y, 0.15));
       float topMask = step(0.0, d.y) * smoothstep(0.95, 0.68, max(boxTop.x, boxTop.z));
-      col += vec3(2.8, 2.75, 2.65) * topMask;
+      col += vec3(5.2, 5.05, 4.8) * topMask;
 
       // Warm gallery key softbox card
       vec3 keyDir = normalize(vec3(0.72, 0.42, 0.55));
       float keyDot = max(dot(d, keyDir), 0.0);
-      col += vec3(2.4, 2.22, 1.98) * smoothstep(0.78, 0.93, keyDot);
+      col += vec3(3.6, 3.3, 2.9) * smoothstep(0.78, 0.93, keyDot);
 
       // Cool architectural daylight fill strip
       vec3 fillDir = normalize(vec3(-0.78, 0.36, -0.50));
       float fillDot = max(dot(d, fillDir), 0.0);
-      col += vec3(1.45, 1.65, 1.95) * smoothstep(0.72, 0.92, fillDot);
+      col += vec3(1.85, 2.1, 2.45) * smoothstep(0.72, 0.92, fillDot);
 
       // Subtle warm amber/copper bounce rim for metallic edge separation
       vec3 rimDir = normalize(vec3(-0.52, 0.14, 0.84));
       float rimDot = max(dot(d, rimDir), 0.0);
-      col += vec3(0.85, 0.46, 0.28) * pow(rimDot, 12.0) * 0.65;
+      col += vec3(1.05, 0.56, 0.34) * pow(rimDot, 12.0) * 0.75;
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -1025,4 +1025,196 @@ export function createArchitecturalEnvMap(
   pmrem.dispose();
 
   return renderTarget.texture;
+}
+
+export interface ArchitecturalWeatheringOptions {
+  groundY?: number;
+  dampHeight?: number;
+  rainStrength?: number;
+}
+
+/**
+ * Injects subtle world-space grime, vertical rain-streak darkening, and
+ * ground-level capillary dampness (darker albedo + lower roughness) onto a
+ * MeshStandardMaterial or MeshPhysicalMaterial via onBeforeCompile.
+ */
+export function applyArchitecturalWeathering(
+  material: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
+  opts?: ArchitecturalWeatheringOptions,
+): void {
+  const groundY = opts?.groundY ?? 0;
+  const dampHeight = Math.max(0.05, opts?.dampHeight ?? 1.4);
+  const rainStrength = Math.max(0, Math.min(1, opts?.rainStrength ?? 0.35));
+
+  const cacheKey = `aw-v1-${groundY.toFixed(2)}-${dampHeight.toFixed(2)}-${rainStrength.toFixed(2)}`;
+  material.customProgramCacheKey = () => cacheKey;
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uAwGroundY = { value: groundY };
+    shader.uniforms.uAwDampHeight = { value: dampHeight };
+    shader.uniforms.uAwRainStrength = { value: rainStrength };
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+varying vec3 vAwWorldPos;
+varying vec3 vAwWorldNormal;`,
+      )
+      .replace(
+        "#include <worldpos_vertex>",
+        /* glsl */ `#include <worldpos_vertex>
+vec4 awWorldPos = vec4( transformed, 1.0 );
+vec3 awWorldN = objectNormal;
+#ifdef USE_BATCHING
+  awWorldPos = batchingMatrix * awWorldPos;
+  awWorldN = mat3( batchingMatrix ) * awWorldN;
+#endif
+#ifdef USE_INSTANCING
+  awWorldPos = instanceMatrix * awWorldPos;
+  awWorldN = mat3( instanceMatrix ) * awWorldN;
+#endif
+awWorldPos = modelMatrix * awWorldPos;
+vAwWorldPos = awWorldPos.xyz;
+vAwWorldNormal = normalize( mat3( modelMatrix ) * awWorldN );`,
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+uniform float uAwGroundY;
+uniform float uAwDampHeight;
+uniform float uAwRainStrength;
+varying vec3 vAwWorldPos;
+varying vec3 vAwWorldNormal;
+
+float awHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float awNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = awHash(i);
+  float b = awHash(i + vec2(1.0, 0.0));
+  float c = awHash(i + vec2(0.0, 1.0));
+  float d = awHash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        /* glsl */ `#include <color_fragment>
+float awWallMask = 1.0 - smoothstep(0.45, 0.85, abs(vAwWorldNormal.y));
+float awGroundDist = max(0.0, vAwWorldPos.y - uAwGroundY);
+float awDamp = (1.0 - smoothstep(0.0, uAwDampHeight, awGroundDist));
+float awMacro = awNoise(vAwWorldPos.xz * 0.45 + vAwWorldPos.y * 0.18);
+float awStreak = awNoise(vec2((vAwWorldPos.x + vAwWorldPos.z) * 2.8, vAwWorldPos.y * 0.28));
+float awFineStreak = awNoise(vec2((vAwWorldPos.x - vAwWorldPos.z) * 6.5, vAwWorldPos.y * 0.55));
+float awRain = smoothstep(0.32, 0.86, awStreak * 0.65 + awFineStreak * 0.35) * awWallMask * uAwRainStrength;
+float awGrime = mix(0.92, 1.05, awMacro) * (1.0 - awRain * 0.32);
+float awWetDarken = 1.0 - awDamp * (0.18 + 0.12 * awMacro);
+diffuseColor.rgb *= awGrime * awWetDarken;`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        /* glsl */ `#include <roughnessmap_fragment>
+float awRDamp = 1.0 - smoothstep(0.0, uAwDampHeight, max(0.0, vAwWorldPos.y - uAwGroundY));
+float awRMacro = awNoise(vAwWorldPos.xz * 0.55 + vAwWorldPos.y * 0.15);
+roughnessFactor = clamp(roughnessFactor * (1.0 - awRDamp * 0.34 * (0.55 + 0.45 * awRMacro)), 0.08, 1.0);`,
+      );
+  };
+
+  material.needsUpdate = true;
+}
+
+/**
+ * Optical solar lens flare textures (soft radial starburst glow + hexagonal
+ * bokeh ghost) designed for AdditiveBlending with guaranteed alpha = 0 borders.
+ */
+export function createLensFlareTextures(): {
+  glow: THREE.CanvasTexture;
+  hex: THREE.CanvasTexture;
+} {
+  const size = 256;
+  const half = size * 0.5;
+
+  // 1. Soft starburst glow
+  const glowCanvas = makeCanvas(size, size);
+  const gCtx = glowCanvas.getContext("2d")!;
+  gCtx.clearRect(0, 0, size, size);
+
+  const coreGrad = gCtx.createRadialGradient(half, half, 0, half, half, half * 0.94);
+  coreGrad.addColorStop(0.0, "rgba(255, 250, 236, 1.0)");
+  coreGrad.addColorStop(0.1, "rgba(255, 224, 174, 0.85)");
+  coreGrad.addColorStop(0.28, "rgba(255, 168, 96, 0.36)");
+  coreGrad.addColorStop(0.6, "rgba(255, 122, 54, 0.08)");
+  coreGrad.addColorStop(0.92, "rgba(255, 108, 42, 0.0)");
+  coreGrad.addColorStop(1.0, "rgba(255, 108, 42, 0.0)");
+  gCtx.fillStyle = coreGrad;
+  gCtx.fillRect(0, 0, size, size);
+
+  // Delicate horizontal anamorphic streak
+  gCtx.save();
+  gCtx.translate(half, half);
+  gCtx.scale(1, 0.07);
+  const streakGrad = gCtx.createRadialGradient(0, 0, 0, 0, 0, half * 0.92);
+  streakGrad.addColorStop(0.0, "rgba(255, 240, 208, 0.92)");
+  streakGrad.addColorStop(0.35, "rgba(255, 190, 118, 0.35)");
+  streakGrad.addColorStop(0.9, "rgba(255, 140, 64, 0.0)");
+  gCtx.fillStyle = streakGrad;
+  gCtx.beginPath();
+  gCtx.arc(0, 0, half * 0.92, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.restore();
+
+  // 2. Hexagonal aperture bokeh ghost
+  const hexCanvas = makeCanvas(size, size);
+  const hCtx = hexCanvas.getContext("2d")!;
+  hCtx.clearRect(0, 0, size, size);
+
+  const drawHex = (radius: number) => {
+    hCtx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const x = half + Math.cos(a) * radius;
+      const y = half + Math.sin(a) * radius;
+      if (i === 0) hCtx.moveTo(x, y);
+      else hCtx.lineTo(x, y);
+    }
+    hCtx.closePath();
+  };
+
+  hCtx.save();
+  drawHex(half * 0.72);
+  const hexFill = hCtx.createRadialGradient(half, half, 0, half, half, half * 0.74);
+  hexFill.addColorStop(0.0, "rgba(255, 224, 178, 0.24)");
+  hexFill.addColorStop(0.68, "rgba(255, 186, 128, 0.14)");
+  hexFill.addColorStop(0.92, "rgba(255, 152, 92, 0.36)");
+  hexFill.addColorStop(1.0, "rgba(255, 152, 92, 0.0)");
+  hCtx.fillStyle = hexFill;
+  hCtx.fill();
+
+  // Soft outer rim feathering to alpha 0 before edge
+  hCtx.strokeStyle = "rgba(255, 210, 162, 0.28)";
+  hCtx.lineWidth = 4;
+  hCtx.stroke();
+  hCtx.restore();
+
+  return {
+    glow: configureTexture(
+      glowCanvas,
+      THREE.SRGBColorSpace,
+      4,
+      THREE.ClampToEdgeWrapping,
+    ),
+    hex: configureTexture(
+      hexCanvas,
+      THREE.SRGBColorSpace,
+      4,
+      THREE.ClampToEdgeWrapping,
+    ),
+  };
 }

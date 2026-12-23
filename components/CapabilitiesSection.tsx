@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import {
   COMPANY,
   CORE_SERVICES,
@@ -180,28 +181,43 @@ export function CapabilitiesSection() {
           aria-live="polite"
           className="grid grid-cols-1 md:grid-cols-2 border border-slate-line bg-slate-line gap-px mb-20"
         >
-          {visibleProjects.map((project) => {
+          {visibleProjects.map((project, index) => {
             const isOngoing = project.status === "Ongoing";
+            const isPriorityCard = index < 4;
             return (
               <article
                 key={project.code}
-                className="bg-slate-deep p-6 md:p-7 flex flex-col justify-between gap-5"
+                className="group bg-slate-deep flex flex-col justify-between overflow-hidden"
               >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <div className="flex items-center gap-2.5">
+                {/* Real Extracted Field Photograph */}
+                <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-slate-line bg-slate-surface">
+                  <Image
+                    src={project.image}
+                    alt={`${project.title} — ${project.location}`}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 620px"
+                    loading={isPriorityCard ? "eager" : "lazy"}
+                    decoding={isPriorityCard ? "sync" : "async"}
+                    className="object-cover object-center transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian/80 via-obsidian/15 to-obsidian/35"
+                  />
+                  <div className="absolute top-3.5 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-2 bg-obsidian/85 backdrop-blur-sm border border-slate-line px-2.5 py-1">
                       <span className="font-mono text-xs font-semibold tabular-nums text-amber">
                         {project.code}
                       </span>
                       <span className="text-slate-line" aria-hidden="true">
                         /
                       </span>
-                      <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-light">
                         {project.category}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 border border-slate-line text-ink-light-muted bg-obsidian">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 border border-slate-line text-ink-light bg-obsidian/85 backdrop-blur-sm">
                         {project.region}
                       </span>
                       <span
@@ -215,38 +231,42 @@ export function CapabilitiesSection() {
                       </span>
                     </div>
                   </div>
-
-                  <h4 className="font-display font-bold uppercase tracking-[-0.01em] text-xl md:text-2xl leading-[1.08] text-ink-light">
-                    {project.title}
-                  </h4>
-
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-light-muted">
-                    <span>{project.location}</span>
-                    <span className="text-slate-line" aria-hidden="true">
-                      •
-                    </span>
-                    <span className="tabular-nums text-ink-light/85">
-                      {project.dateLabel}
-                    </span>
-                  </div>
-
-                  <p className="mt-4 text-sm text-ink-light-muted leading-[1.55]">
-                    {project.scope}
-                  </p>
                 </div>
 
-                {project.highlights.length > 0 && (
-                  <ul className="flex flex-wrap gap-1.5 pt-4 border-t border-slate-line/80">
-                    {project.highlights.map((item) => (
-                      <li
-                        key={item}
-                        className="font-mono text-[10px] uppercase tracking-[0.08em] px-2.5 py-1 bg-obsidian border border-slate-line text-ink-light-muted"
-                      >
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <div className="p-6 md:p-7 flex flex-1 flex-col justify-between gap-5">
+                  <div>
+                    <h4 className="font-display font-bold uppercase tracking-[-0.01em] text-xl md:text-2xl leading-[1.08] text-ink-light">
+                      {project.title}
+                    </h4>
+
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-light-muted">
+                      <span>{project.location}</span>
+                      <span className="text-slate-line" aria-hidden="true">
+                        •
+                      </span>
+                      <span className="tabular-nums text-ink-light/85">
+                        {project.dateLabel}
+                      </span>
+                    </div>
+
+                    <p className="mt-4 text-sm text-ink-light-muted leading-[1.55]">
+                      {project.scope}
+                    </p>
+                  </div>
+
+                  {project.highlights.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5 pt-4 border-t border-slate-line/80">
+                      {project.highlights.map((item) => (
+                        <li
+                          key={item}
+                          className="font-mono text-[10px] uppercase tracking-[0.08em] px-2.5 py-1 bg-obsidian border border-slate-line text-ink-light-muted"
+                        >
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </article>
             );
           })}

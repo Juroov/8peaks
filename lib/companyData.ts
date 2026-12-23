@@ -103,8 +103,24 @@ export interface SelectedProject {
   status: "Completed" | "Ongoing" | "Scheduled / 2026";
   category: ProjectCategory;
   scope: string;
+  image: string;
   highlights: readonly string[];
 }
+
+export const COMPARISON_PHOTOS = {
+  mdc: {
+    before: "/projects/pccp-progress.jpg",
+    after: "/projects/pccp-completed.jpg",
+  },
+  building: {
+    before: "/projects/building-rebar.jpg",
+    after: "/projects/building-masonry.jpg",
+  },
+  mspv: {
+    before: "/projects/grouting-gapan.jpg",
+    after: "/projects/mspv-gapan.jpg",
+  },
+} as const;
 
 export const SELECTED_PROJECTS: readonly SelectedProject[] = [
   {
@@ -117,6 +133,7 @@ export const SELECTED_PROJECTS: readonly SelectedProject[] = [
     category: "Civil Works",
     scope:
       "Full civil roadway and drainage gutter delivery covering structural formwork, compacted subbase, and Portland Cement Concrete Pavement finishing.",
+    image: "/projects/pccp-completed.jpg",
     highlights: [
       "PCCP roadway construction",
       "Drainage gutter & structural works",
@@ -135,6 +152,7 @@ export const SELECTED_PROJECTS: readonly SelectedProject[] = [
     category: "Building",
     scope:
       "Multi-storey reinforced-concrete building execution with structural steel reinforcement, composite metal-deck slabs, CHB masonry walls, and plastering.",
+    image: "/projects/building-masonry.jpg",
     highlights: [
       "RC structural framing",
       "Steel reinforcement",
@@ -153,6 +171,7 @@ export const SELECTED_PROJECTS: readonly SelectedProject[] = [
     category: "Solar PV",
     scope:
       "Commercial rooftop photovoltaic array installation including panel placement, fastening, and array alignment in Davao del Sur.",
+    image: "/projects/solar-digos.jpg",
     highlights: [
       "Rooftop PV array layout",
       "Module installation & clamping",
@@ -169,6 +188,7 @@ export const SELECTED_PROJECTS: readonly SelectedProject[] = [
     category: "Solar PV",
     scope:
       "End-to-end rooftop solar PV mechanical and electrical installation featuring mounting rail setup, module placement, and inverter integration.",
+    image: "/projects/solar-kidapawan.jpg",
     highlights: [
       "PV module installation",
       "Mounting rail setup",
@@ -185,6 +205,7 @@ export const SELECTED_PROJECTS: readonly SelectedProject[] = [
     category: "Solar PV",
     scope:
       "Ground-mounted solar farm mounting structure assembly, structural alignment, cross-bracing, and module-support framing.",
+    image: "/projects/mspv-gamu.jpg",
     highlights: [
       "Mounting structure assembly",
       "Structural alignment & bracing",
@@ -202,6 +223,7 @@ export const SELECTED_PROJECTS: readonly SelectedProject[] = [
     category: "Solar PV",
     scope:
       "Underground solar farm electrical civil works spanning trench excavation, HDPE conduit runs, DC cable laying, and inverter-side connector termination.",
+    image: "/projects/dc-trench-penaranda.jpg",
     highlights: [
       "HDPE pipe installation",
       "Earth excavation & backfilling",
@@ -219,6 +241,7 @@ export const SELECTED_PROJECTS: readonly SelectedProject[] = [
     category: "Solar PV",
     scope:
       "Precision foundation post preparation, structural positioning, high-strength grout placement, and collar finishing for ground-mounted solar arrays.",
+    image: "/projects/grouting-gapan.jpg",
     highlights: [
       "Foundation & post preparation",
       "Positioning & alignment",
@@ -236,6 +259,7 @@ export const SELECTED_PROJECTS: readonly SelectedProject[] = [
     category: "Solar PV",
     scope:
       "Field-executed MSPV mounting structure buildout with braced structural frames and aligned module supports across the solar site.",
+    image: "/projects/mspv-gapan.jpg",
     highlights: [
       "Mounting structure progress",
       "Structural bracing detail",
