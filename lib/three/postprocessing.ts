@@ -173,21 +173,22 @@ export function createCinemaPipeline(
 
     n8aoPass = new N8AOPostPass(scene, camera, drawW, drawH);
     if (mode === "studio") {
-      n8aoPass.configuration.aoRadius = 0.65;
-      n8aoPass.configuration.distanceFalloff = 1.2;
-      n8aoPass.configuration.intensity = 2.3;
+      n8aoPass.configuration.aoRadius = 0.72;
+      n8aoPass.configuration.distanceFalloff = 1.35;
+      n8aoPass.configuration.intensity = 2.65;
       n8aoPass.configuration.halfRes = isMobile;
       n8aoPass.configuration.aoSamples = isMobile ? 8 : 16;
       n8aoPass.configuration.denoiseSamples = isMobile ? 4 : 8;
-      n8aoPass.configuration.color = new THREE.Color("#2a2620");
+      // Deep obsidian-basalt AO matching the dark architectural studio
+      n8aoPass.configuration.color = new THREE.Color("#07090e");
     } else {
-      n8aoPass.configuration.aoRadius = 2.2;
-      n8aoPass.configuration.distanceFalloff = 1.5;
-      n8aoPass.configuration.intensity = 2.0;
+      n8aoPass.configuration.aoRadius = 2.4;
+      n8aoPass.configuration.distanceFalloff = 1.45;
+      n8aoPass.configuration.intensity = 2.15;
       n8aoPass.configuration.halfRes = true;
       n8aoPass.configuration.aoSamples = isMobile ? 8 : 12;
       n8aoPass.configuration.denoiseSamples = 4;
-      n8aoPass.configuration.color = new THREE.Color("#0d1320");
+      n8aoPass.configuration.color = new THREE.Color("#090d16");
     }
     composer.addPass(n8aoPass);
     addedPasses.add(n8aoPass);
@@ -195,10 +196,10 @@ export function createCinemaPipeline(
     if (mode === "studio") {
       bloomEffect = new BloomEffect({
         mipmapBlur: true,
-        luminanceThreshold: 1.15,
-        luminanceSmoothing: 0.2,
-        intensity: 0.16,
-        radius: 0.42,
+        luminanceThreshold: 1.05,
+        luminanceSmoothing: 0.24,
+        intensity: 0.26,
+        radius: 0.52,
       });
       smaaEffect = new SMAAEffect({
         preset: isMobile ? SMAAPreset.MEDIUM : SMAAPreset.ULTRA,
@@ -207,16 +208,16 @@ export function createCinemaPipeline(
         mode: ToneMappingMode.AGX,
       });
       vignetteEffect = new VignetteEffect({
-        offset: 0.42,
-        darkness: 0.16,
+        offset: 0.36,
+        darkness: 0.28,
       });
     } else {
       bloomEffect = new BloomEffect({
         mipmapBlur: true,
-        luminanceThreshold: 0.9,
-        luminanceSmoothing: 0.25,
-        intensity: 0.55,
-        radius: 0.68,
+        luminanceThreshold: 0.94,
+        luminanceSmoothing: 0.28,
+        intensity: 0.52,
+        radius: 0.65,
       });
       smaaEffect = new SMAAEffect({
         preset: isMobile ? SMAAPreset.LOW : SMAAPreset.HIGH,
@@ -225,8 +226,8 @@ export function createCinemaPipeline(
         mode: ToneMappingMode.AGX,
       });
       vignetteEffect = new VignetteEffect({
-        offset: 0.32,
-        darkness: 0.36,
+        offset: 0.34,
+        darkness: 0.38,
       });
     }
 

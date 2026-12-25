@@ -40,7 +40,7 @@ const PHASES: readonly PhaseCopy[] = [
     index: "01",
     label: "Civil, PCCP & Grouting",
     shortLabel: "Civil",
-    targetProgress: 0.22,
+    targetProgress: 0.26,
     title: "Civil, PCCP & Grouting",
     note: "Subbase compaction, PCCP roadway & drainage gutter, HDPE trenching, and grouted foundation posts.",
   },
@@ -48,7 +48,7 @@ const PHASES: readonly PhaseCopy[] = [
     index: "02",
     label: "RC Frame & Masonry",
     shortLabel: "Building",
-    targetProgress: 0.44,
+    targetProgress: 0.48,
     title: "RC Frame & Masonry",
     note: "Reinforced-concrete framing, rebar cages, metal-deck slabs, CHB masonry, and structural hoisting.",
   },
@@ -56,7 +56,7 @@ const PHASES: readonly PhaseCopy[] = [
     index: "03",
     label: "Rooftop & MSPV Solar PV",
     shortLabel: "Solar PV",
-    targetProgress: 0.68,
+    targetProgress: 0.71,
     title: "Rooftop & MSPV Solar PV",
     note: "Galvanized MSPV mounting structures, bracing alignment, rooftop PV rails, and DC conduit termination.",
   },
@@ -64,7 +64,7 @@ const PHASES: readonly PhaseCopy[] = [
     index: "04",
     label: "Commissioned Nationwide",
     shortLabel: "National",
-    targetProgress: 0.96,
+    targetProgress: 0.95,
     title: "BUILT FOR FIELD EXECUTION.",
     serifBeat: "Civil, building & solar — nationwide.",
     note: "DTI BN No. 7604551 · National Scope — active crews delivering across Luzon and Mindanao.",
@@ -135,22 +135,22 @@ export function TimelapseSection() {
 
     // Update stencil mask transform directly via DOM (zero React re-renders per frame)
     if (stencilRef.current && !reducedMotion) {
-      const stencilT = clamp01(p / 0.12);
-      const scale = 1 + Math.pow(stencilT, 1.85) * 16.5;
-      const opacity = stencilT >= 0.99 ? 0 : 1 - Math.pow(stencilT, 3.0);
+      const stencilT = clamp01(p / 0.16);
+      const scale = 1 + Math.pow(stencilT, 1.65) * 18.0;
+      const opacity = stencilT >= 0.99 ? 0 : 1 - Math.pow(stencilT, 2.75);
       stencilRef.current.style.transform = `scale(${scale.toFixed(4)})`;
       stencilRef.current.style.opacity = opacity.toFixed(4);
       stencilRef.current.style.visibility = opacity <= 0.005 ? "hidden" : "visible";
     }
 
     if (stencilCueRef.current && !reducedMotion) {
-      const cueOpacity = clamp01(1 - p / 0.045);
+      const cueOpacity = clamp01(1 - p / 0.06);
       stencilCueRef.current.style.opacity = cueOpacity.toFixed(3);
       stencilCueRef.current.style.visibility = cueOpacity <= 0.01 ? "hidden" : "visible";
     }
 
-    // Keep phase HUD & counter hidden behind the stencil at scroll 0; reveal smoothly after p > 0.09
-    const hudOpacity = reducedMotion ? 1 : clamp01((p - 0.09) / 0.06);
+    // Keep phase HUD & counter hidden behind the stencil at scroll 0; reveal smoothly after p > 0.10
+    const hudOpacity = reducedMotion ? 1 : clamp01((p - 0.1) / 0.08);
     const hudVisible = hudOpacity > 0.01;
     const hudTranslate = reducedMotion ? 0 : (1 - hudOpacity) * 14;
 
@@ -214,7 +214,7 @@ export function TimelapseSection() {
       id="timelapse"
       ref={sectionRef}
       aria-labelledby="timelapse-heading"
-      className="relative h-[500vh] bg-obsidian text-ink-light"
+      className="relative h-[240vh] bg-obsidian text-ink-light"
     >
       <div className="sticky top-0 h-dvh w-full overflow-hidden bg-obsidian">
         {/* Full-bleed live 3D scroll-driven timelapse */}
@@ -225,18 +225,18 @@ export function TimelapseSection() {
           onTelemetry={handleTelemetry}
         />
 
-        {/* Subtle architectural edge scrims for razor HUD contrast */}
+        {/* Subtle architectural edge scrims for razor HUD contrast & seamless exit */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_42%,rgba(12,14,18,0.52)_100%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(12,14,18,0.58)_100%)]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[44vh] bg-gradient-to-t from-obsidian/85 via-obsidian/35 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[52vh] bg-gradient-to-t from-obsidian via-obsidian/55 to-transparent"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-[34vw] min-w-[200px] bg-gradient-to-l from-obsidian/65 via-obsidian/20 to-transparent"
+          className="pointer-events-none absolute inset-y-0 right-0 w-[34vw] min-w-[200px] bg-gradient-to-l from-obsidian/68 via-obsidian/22 to-transparent"
         />
 
         {/* Bottom-left phase callout & mobile stepper (hidden behind stencil until p > 0.09) */}
@@ -286,10 +286,10 @@ export function TimelapseSection() {
                   type="button"
                   onClick={() => scrollToPhase(phase.targetProgress)}
                   aria-current={isActive ? "step" : undefined}
-                  className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] tabular-nums backdrop-blur-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
                     isActive
-                      ? "border-safety bg-obsidian/90 text-safety"
-                      : "border-slate-line bg-obsidian/70 text-ink-light-muted hover:border-ink-light/40 hover:text-ink-light"
+                      ? "border-b-2 border-safety bg-obsidian/80 text-safety"
+                      : "border-b border-white/15 bg-obsidian/55 text-ink-light-muted hover:text-ink-light"
                   }`}
                 >
                   <span>{phase.index}</span>
@@ -346,10 +346,10 @@ export function TimelapseSection() {
                       {phase.shortLabel}
                     </span>
                     <span
-                      className={`border px-1.5 py-0.5 text-[10px] ${
+                      className={`px-1.5 py-0.5 text-[10px] transition-colors ${
                         isActive
-                          ? "border-safety bg-obsidian/80 text-safety"
-                          : "border-slate-line text-ink-light-muted group-hover:border-ink-light/50 group-hover:text-ink-light"
+                          ? "bg-safety/15 text-safety"
+                          : "text-ink-light-muted/80 group-hover:text-ink-light"
                       }`}
                     >
                       {phase.index}
@@ -452,6 +452,11 @@ export function TimelapseSection() {
           </>
         ) : null}
       </div>
+      {/* Deep seamless atmospheric dissolve into #0c0e12 behind HUD (z-10 < z-20) so Phase 04 stays razor legible */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-44 bg-gradient-to-t from-obsidian via-obsidian/80 to-transparent"
+      />
     </section>
   );
 }

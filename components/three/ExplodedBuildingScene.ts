@@ -10,6 +10,7 @@ import {
   createContactShadowTexture,
   createPavementTextures,
   createSoilGravelTextures,
+  createSolarPanelPbrTextures,
 } from "@/lib/three/materials";
 import {
   createCinemaPipeline,
@@ -82,8 +83,8 @@ const TIER_CONFIG: Record<
   tier_05: { assembledY: 1.03, explodedOffset: 2.05, halfWidth: 1.62, yMin: -0.04, yMax: 1.18 },
 };
 
-const BG_COLOR = 0xece9e2;
-const EDGE_INK = 0x1e232b;
+const BG_COLOR = 0x0c0e12;
+const EDGE_INK = 0x7d899a;
 const SAFETY_ORANGE = 0xff6b2b;
 const DEFAULT_YAW = -0.66;
 const SHADOW_Y = -3.72;
@@ -134,124 +135,7 @@ function resolveTierId(obj: THREE.Object3D | null): TierId | null {
   return null;
 }
 
-/** Procedural crisp monocrystalline Solar PV module albedo + matching micro-relief bump map */
-function createSolarPanelTextures(): {
-  map: THREE.CanvasTexture;
-  bumpMap: THREE.CanvasTexture;
-} {
-  const width = 512;
-  const height = 256;
-  const albedoCanvas = document.createElement("canvas");
-  albedoCanvas.width = width;
-  albedoCanvas.height = height;
-  const ctx = albedoCanvas.getContext("2d");
-
-  const bumpCanvas = document.createElement("canvas");
-  bumpCanvas.width = width;
-  bumpCanvas.height = height;
-  const bCtx = bumpCanvas.getContext("2d");
-
-  if (ctx && bCtx) {
-    const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, "#0e203a");
-    grad.addColorStop(0.48, "#163056");
-    grad.addColorStop(1, "#0a172b");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
-
-    bCtx.fillStyle = "#c8c8c8";
-    bCtx.fillRect(0, 0, width, height);
-
-    // Anodized silver outer perimeter frame
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, width - 10, height - 10);
-
-    bCtx.strokeStyle = "#f4f4f4";
-    bCtx.lineWidth = 10;
-    bCtx.strokeRect(5, 5, width - 10, height - 10);
-
-    // Inner cell grid (10 × 6 solar cells)
-    const cols = 10;
-    const rows = 6;
-    const pad = 12;
-    const innerW = width - pad * 2;
-    const innerH = height - pad * 2;
-    const cellW = innerW / cols;
-    const cellH = innerH / rows;
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const shade = ((r * 7 + c * 13) % 5) * 0.018;
-        ctx.fillStyle = `rgba(255, 255, 255, ${shade})`;
-        ctx.fillRect(pad + c * cellW + 1, pad + r * cellH + 1, cellW - 2, cellH - 2);
-      }
-    }
-
-    ctx.strokeStyle = "rgba(196, 214, 232, 0.72)";
-    ctx.lineWidth = 1.6;
-    bCtx.strokeStyle = "#484848";
-    bCtx.lineWidth = 2.0;
-
-    for (let c = 1; c < cols; c++) {
-      const x = pad + c * cellW;
-      ctx.beginPath();
-      ctx.moveTo(x, pad);
-      ctx.lineTo(x, height - pad);
-      ctx.stroke();
-
-      bCtx.beginPath();
-      bCtx.moveTo(x, pad);
-      bCtx.lineTo(x, height - pad);
-      bCtx.stroke();
-    }
-    for (let r = 1; r < rows; r++) {
-      const y = pad + r * cellH;
-      ctx.beginPath();
-      ctx.moveTo(pad, y);
-      ctx.lineTo(width - pad, y);
-      ctx.stroke();
-
-      bCtx.beginPath();
-      bCtx.moveTo(pad, y);
-      bCtx.lineTo(width - pad, y);
-      bCtx.stroke();
-    }
-
-    ctx.strokeStyle = "rgba(182, 206, 230, 0.28)";
-    ctx.lineWidth = 0.85;
-    bCtx.strokeStyle = "#d8d8d8";
-    bCtx.lineWidth = 0.9;
-    for (let r = 0; r < rows; r++) {
-      for (const frac of [0.25, 0.5, 0.75]) {
-        const y = pad + r * cellH + cellH * frac;
-        ctx.beginPath();
-        ctx.moveTo(pad, y);
-        ctx.lineTo(width - pad, y);
-        ctx.stroke();
-
-        bCtx.beginPath();
-        bCtx.moveTo(pad, y);
-        bCtx.lineTo(width - pad, y);
-        bCtx.stroke();
-      }
-    }
-  }
-
-  const map = new THREE.CanvasTexture(albedoCanvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  map.needsUpdate = true;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.colorSpace = THREE.NoColorSpace;
-  bumpMap.anisotropy = 4;
-  bumpMap.needsUpdate = true;
-
-  return { map, bumpMap };
-}
-
-/** Seamless GLSL photographic architectural studio cyclorama dome with micro-dithering */
+/** Seamless dark-basalt GLSL architectural studio cyclorama dome melting into #0c0e12 */
 function createStudioCycloramaDome(): {
   mesh: THREE.Mesh;
   resolutionUniform: { value: THREE.Vector2 };
@@ -263,10 +147,10 @@ function createStudioCycloramaDome(): {
     depthWrite: false,
     fog: false,
     uniforms: {
-      uZenithColor: { value: new THREE.Color(0xf7f5f0) },
-      uHorizonColor: { value: new THREE.Color(0xeae6de) },
-      uSweepColor: { value: new THREE.Color(0xdfd9ce) },
-      uVignetteColor: { value: new THREE.Color(0xd7d0c4) },
+      uZenithColor: { value: new THREE.Color(0x0c0e12) },
+      uHorizonColor: { value: new THREE.Color(0x141922) },
+      uSweepColor: { value: new THREE.Color(0x0c0e12) },
+      uVignetteColor: { value: new THREE.Color(0x0c0e12) },
       uResolution: resolutionUniform,
     },
     vertexShader: /* glsl */ `
@@ -295,23 +179,29 @@ function createStudioCycloramaDome(): {
         vec3 dir = normalize(vWorldDir);
         float y = dir.y;
 
-        float upMix = smoothstep(-0.08, 0.72, y);
-        vec3 col = mix(uHorizonColor, uZenithColor, pow(upMix, 0.85));
+        // Subtle basalt backdrop lift near horizon fading cleanly into obsidian #0c0e12
+        float upMix = smoothstep(-0.04, 0.56, y);
+        vec3 col = mix(uHorizonColor, uZenithColor, pow(upMix, 0.78));
 
-        float downMix = smoothstep(0.02, -0.58, y);
-        col = mix(col, uSweepColor, downMix * 0.72);
+        float downMix = 1.0 - smoothstep(-0.45, 0.02, y);
+        col = mix(col, uSweepColor, downMix * 0.92);
 
-        // Soft studio gallery key glow calibrated for AgX rolloff
-        vec3 keyDir = normalize(vec3(0.45, 0.72, 0.52));
-        float keyGlow = pow(max(dot(dir, keyDir), 0.0), 4.0);
-        col += vec3(0.14, 0.135, 0.125) * keyGlow;
+        // Delicate warm museum key spot glow behind the architectural maquette
+        vec3 keyDir = normalize(vec3(0.18, 0.14, -0.96));
+        float keyGlow = pow(max(dot(dir, keyDir), 0.0), 6.0);
+        col += vec3(0.058, 0.052, 0.046) * keyGlow;
 
-        // Centered radial corner vignette synced to drawing buffer pixels
+        // Subtle cool steel upper-left fill halo
+        vec3 coolDir = normalize(vec3(-0.62, 0.36, -0.68));
+        float coolGlow = pow(max(dot(dir, coolDir), 0.0), 5.0);
+        col += vec3(0.022, 0.032, 0.048) * coolGlow;
+
+        // Feather screen edges invisibly into #0c0e12 so zero canvas border exists
         vec2 ndc = (gl_FragCoord.xy / max(vec2(1.0), uResolution)) - 0.5;
-        float vig = smoothstep(0.32, 0.96, length(ndc * vec2(1.25, 1.35)));
-        col = mix(col, uVignetteColor, vig * 0.2);
+        float vig = smoothstep(0.22, 0.64, length(ndc * vec2(1.12, 1.18)));
+        col = mix(col, uVignetteColor, vig);
 
-        // Fine micro-dithering to eliminate 8-bit gradient banding
+        // Fine micro-dithering to eliminate 8-bit dark gradient banding
         float dither = (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
         col += vec3(dither);
 
@@ -342,7 +232,7 @@ export class ExplodedBuildingScene {
   private readonly soilTextures: ReturnType<typeof createSoilGravelTextures>;
   private readonly steelTextures: ReturnType<typeof createBrushedSteelTextures>;
   private readonly contactShadowTex: THREE.CanvasTexture;
-  private readonly solarPanelTextures: ReturnType<typeof createSolarPanelTextures>;
+  private readonly solarPanelTextures: ReturnType<typeof createSolarPanelPbrTextures>;
 
   private readonly tiers = new Map<TierId, TierEntry>();
   private readonly pickTargets: THREE.Object3D[] = [];
@@ -444,10 +334,10 @@ export class ExplodedBuildingScene {
     const initHeight = Math.max(1, host.clientHeight);
     this.isMobile = initWidth < 768;
 
-    // Scene + cyclorama studio dome backdrop + subtle depth fog
+    // Scene + dark-basalt cyclorama studio dome melting seamlessly into #0c0e12
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(BG_COLOR);
-    this.scene.fog = new THREE.Fog(BG_COLOR, 24, 48);
+    this.scene.fog = new THREE.Fog(BG_COLOR, 20, 42);
     const cyclorama = createStudioCycloramaDome();
     this.domeResolutionUniform = cyclorama.resolutionUniform;
     this.scene.add(cyclorama.mesh);
@@ -505,75 +395,75 @@ export class ExplodedBuildingScene {
     }
 
     this.contactShadowTex = createContactShadowTexture();
-    this.solarPanelTextures = createSolarPanelTextures();
+    this.solarPanelTextures = createSolarPanelPbrTextures();
 
-    // Shared photographic PBR material palette
+    // Shared photographic PBR material palette tuned for dark-basalt museum lighting
     this.matConcreteLight = new THREE.MeshStandardMaterial({
-      color: 0xe3dfd6,
+      color: 0xd0ccc2,
       map: this.concreteTextures.map,
       normalMap: this.concreteTextures.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: this.concreteTextures.roughnessMap,
-      roughness: 0.9,
-      metalness: 0.02,
-      envMapIntensity: 0.8,
+      roughness: 0.88,
+      metalness: 0.04,
+      envMapIntensity: 0.95,
     });
     this.matConcreteMid = new THREE.MeshStandardMaterial({
-      color: 0xc6c0b5,
+      color: 0xa6a198,
       map: this.concreteTextures.map,
       normalMap: this.concreteTextures.normalMap,
-      normalScale: new THREE.Vector2(0.7, 0.7),
+      normalScale: new THREE.Vector2(0.88, 0.88),
       roughnessMap: this.concreteTextures.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.02,
-      envMapIntensity: 0.75,
+      roughness: 0.9,
+      metalness: 0.04,
+      envMapIntensity: 0.9,
     });
     this.matConcreteDark = new THREE.MeshStandardMaterial({
-      color: 0x99948b,
+      color: 0x76726b,
       map: this.concreteTextures.map,
       normalMap: this.concreteTextures.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: this.concreteTextures.roughnessMap,
-      roughness: 0.93,
-      metalness: 0.03,
-      envMapIntensity: 0.7,
-    });
-    this.matPavement = new THREE.MeshStandardMaterial({
-      color: 0xe0ddd5,
-      map: this.pavementTextures.map,
-      normalMap: this.pavementTextures.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: this.pavementTextures.roughnessMap,
-      roughness: 0.88,
-      metalness: 0.02,
+      roughness: 0.92,
+      metalness: 0.05,
       envMapIntensity: 0.85,
     });
+    this.matPavement = new THREE.MeshStandardMaterial({
+      color: 0xc2beb5,
+      map: this.pavementTextures.map,
+      normalMap: this.pavementTextures.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: this.pavementTextures.roughnessMap,
+      roughness: 0.84,
+      metalness: 0.04,
+      envMapIntensity: 1.0,
+    });
     this.matPlaster = new THREE.MeshStandardMaterial({
-      color: 0xedeae3,
+      color: 0xd6d2ca,
       normalMap: this.concreteTextures.normalMap,
-      normalScale: new THREE.Vector2(0.22, 0.22),
-      roughness: 0.86,
-      metalness: 0.01,
-      envMapIntensity: 0.78,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      roughness: 0.84,
+      metalness: 0.02,
+      envMapIntensity: 0.88,
     });
     this.matChb = new THREE.MeshStandardMaterial({
-      color: 0xaba79f,
+      color: 0x8a8680,
       map: this.concreteTextures.map,
+      normalMap: this.concreteTextures.normalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: this.concreteTextures.roughnessMap,
+      roughness: 0.94,
+      metalness: 0.03,
+      envMapIntensity: 0.78,
+    });
+    this.matGrout = new THREE.MeshStandardMaterial({
+      color: 0x74706a,
       normalMap: this.concreteTextures.normalMap,
       normalScale: new THREE.Vector2(1.05, 1.05),
       roughnessMap: this.concreteTextures.roughnessMap,
-      roughness: 0.95,
-      metalness: 0.02,
-      envMapIntensity: 0.65,
-    });
-    this.matGrout = new THREE.MeshStandardMaterial({
-      color: 0x89857d,
-      normalMap: this.concreteTextures.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      roughnessMap: this.concreteTextures.roughnessMap,
-      roughness: 0.93,
-      metalness: 0.02,
-      envMapIntensity: 0.65,
+      roughness: 0.92,
+      metalness: 0.04,
+      envMapIntensity: 0.8,
     });
 
     // Subtle architectural weathering on concrete/CHB/plaster tiers (tier_01, tier_03, tier_04)
@@ -599,65 +489,66 @@ export class ExplodedBuildingScene {
     });
 
     this.matSteel = new THREE.MeshStandardMaterial({
-      color: 0x343a43,
+      color: 0x3b4452,
       normalMap: this.steelTextures.normalMap,
-      normalScale: new THREE.Vector2(0.45, 0.45),
+      normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: this.steelTextures.roughnessMap,
-      roughness: 0.44,
-      metalness: 0.74,
-      envMapIntensity: 1.15,
+      roughness: 0.36,
+      metalness: 0.84,
+      envMapIntensity: 1.55,
     });
     this.matGalvanized = new THREE.MeshStandardMaterial({
-      color: 0xb2bac4,
+      color: 0xbac4cf,
       normalMap: this.steelTextures.normalMap,
-      normalScale: new THREE.Vector2(0.6, 0.6),
+      normalScale: new THREE.Vector2(0.7, 0.7),
       roughnessMap: this.steelTextures.roughnessMap,
-      roughness: 0.34,
-      metalness: 0.84,
-      envMapIntensity: 1.28,
+      roughness: 0.28,
+      metalness: 0.88,
+      envMapIntensity: 1.65,
     });
     this.matAluminum = new THREE.MeshStandardMaterial({
-      color: 0xd5dae0,
+      color: 0xdce2ea,
       normalMap: this.steelTextures.normalMap,
-      normalScale: new THREE.Vector2(0.32, 0.32),
+      normalScale: new THREE.Vector2(0.36, 0.36),
       roughnessMap: this.steelTextures.roughnessMap,
-      roughness: 0.26,
-      metalness: 0.88,
-      envMapIntensity: 1.35,
+      roughness: 0.22,
+      metalness: 0.92,
+      envMapIntensity: 1.75,
     });
     this.matHdpeBlack = new THREE.MeshStandardMaterial({
-      color: 0x1d2127,
-      roughness: 0.46,
-      metalness: 0.14,
-      envMapIntensity: 0.95,
+      color: 0x252b34,
+      roughness: 0.38,
+      metalness: 0.16,
+      envMapIntensity: 1.35,
     });
     this.matSafety = new THREE.MeshStandardMaterial({
       color: SAFETY_ORANGE,
-      roughness: 0.36,
-      metalness: 0.12,
-      envMapIntensity: 1.0,
+      roughness: 0.32,
+      metalness: 0.14,
+      envMapIntensity: 1.18,
     });
     this.matCopper = new THREE.MeshStandardMaterial({
-      color: 0xc27736,
+      color: 0xd48342,
       normalMap: this.steelTextures.normalMap,
-      normalScale: new THREE.Vector2(0.35, 0.35),
+      normalScale: new THREE.Vector2(0.4, 0.4),
       roughnessMap: this.steelTextures.roughnessMap,
-      roughness: 0.3,
-      metalness: 0.9,
-      envMapIntensity: 1.32,
+      roughness: 0.24,
+      metalness: 0.94,
+      envMapIntensity: 1.7,
     });
-    // Physical Solar PV glass material catching rectangular RectAreaLight softbox reflections
+    // Physical Solar PV glass material catching crisp dark-studio softbox reflections
     this.matPvPanel = new THREE.MeshPhysicalMaterial({
       map: this.solarPanelTextures.map,
       bumpMap: this.solarPanelTextures.bumpMap,
-      bumpScale: 0.008,
-      roughness: 0.14,
-      metalness: 0.44,
+      bumpScale: 0.012,
+      roughnessMap: this.solarPanelTextures.roughnessMap,
+      roughness: 0.18,
+      metalness: 0.56,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.045,
-      ior: 1.52,
-      reflectivity: 0.96,
-      envMapIntensity: 1.48,
+      clearcoatRoughness: 0.038,
+      ior: 1.54,
+      reflectivity: 0.98,
+      envMapIntensity: 1.78,
     });
     this.matPvBack = new THREE.MeshStandardMaterial({
       color: 0xcbd1d8,
@@ -980,6 +871,7 @@ export class ExplodedBuildingScene {
     this.contactShadowTex.dispose();
     this.solarPanelTextures.map.dispose();
     this.solarPanelTextures.bumpMap.dispose();
+    this.solarPanelTextures.roughnessMap.dispose();
 
     // Dispose shared materials
     this.matConcreteLight.dispose();
@@ -1009,13 +901,13 @@ export class ExplodedBuildingScene {
   private setupLights(): void {
     ensureRectAreaLightsInit();
 
-    // Balanced ambient sky/ground bounce so RectAreaLight softboxes carve rich sculptural form
-    const hemi = new THREE.HemisphereLight(0xfdfcf8, 0xc4bdb0, 0.72);
+    // Controlled dark-basalt ambient bounce so tungsten key & steel rim sculpt dramatic relief
+    const hemi = new THREE.HemisphereLight(0x7c96b8, 0x1a1e26, 0.58);
     this.scene.add(hemi);
 
-    // Shadow-casting warm studio key directional light
-    const key = new THREE.DirectionalLight(0xfff6e8, 1.55);
-    key.position.set(7.8, 12.6, 8.8);
+    // Shadow-casting warm architectural tungsten key light
+    const key = new THREE.DirectionalLight(0xffe5c2, 2.65);
+    key.position.set(8.2, 12.2, 8.6);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.near = 2;
@@ -1026,31 +918,36 @@ export class ExplodedBuildingScene {
     key.shadow.camera.bottom = -5.5;
     key.shadow.bias = -0.00035;
     key.shadow.normalBias = 0.022;
-    key.shadow.radius = 4;
+    key.shadow.radius = 4.5;
     this.scene.add(key);
 
-    // Real RectAreaLight softbox #1: Overhead warm-neutral gallery softbox
-    const softboxOverhead = new THREE.RectAreaLight(0xfff8ed, 4.4, 9.5, 6.5);
+    // Real RectAreaLight softbox #1: Overhead warm museum track softbox
+    const softboxOverhead = new THREE.RectAreaLight(0xfff1dc, 5.8, 9.2, 6.2);
     softboxOverhead.position.set(3.2, 10.6, 4.0);
     softboxOverhead.lookAt(0, 0.6, 0);
     this.scene.add(softboxOverhead);
 
-    // Real RectAreaLight softbox #2: Cool side fill card for crisp rectangular glass/PV glints
-    const softboxFill = new THREE.RectAreaLight(0xd9e8f8, 2.9, 6.5, 8.0);
+    // Real RectAreaLight softbox #2: Cool steel side rim card for sapphire PV & glass ribbons
+    const softboxFill = new THREE.RectAreaLight(0x9bc0f0, 3.8, 6.5, 8.0);
     softboxFill.position.set(-8.8, 4.6, 3.8);
     softboxFill.lookAt(0, 0.4, 0);
     this.scene.add(softboxFill);
 
-    // Subtle cool rim directional light separating dark metals from the cyclorama
-    const rim = new THREE.DirectionalLight(0xd7e4f2, 0.42);
-    rim.position.set(-8.5, 6.8, -7.2);
+    // Crisp cool steel back rim directional light separating the maquette from obsidian void
+    const rim = new THREE.DirectionalLight(0x8ab8f0, 1.35);
+    rim.position.set(-8.2, 6.2, -7.8);
     this.scene.add(rim);
+
+    // Subtle warm amber under-kicker illuminating exploded RC decking & grouted collars
+    const kicker = new THREE.DirectionalLight(0xff9458, 0.52);
+    kicker.position.set(5.4, -4.8, -3.2);
+    this.scene.add(kicker);
   }
 
   private buildDatumFloor(): void {
     const shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(34, 34),
-      new THREE.ShadowMaterial({ color: 0x2d2924, opacity: 0.22 }),
+      new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.58 }),
     );
     shadowPlane.rotation.x = -Math.PI / 2;
     shadowPlane.position.y = SHADOW_Y;
@@ -1092,9 +989,9 @@ export class ExplodedBuildingScene {
     const gridLine = new THREE.LineSegments(
       gridGeo,
       new THREE.LineBasicMaterial({
-        color: 0xbcb7ad,
+        color: 0x3b4656,
         transparent: true,
-        opacity: 0.44,
+        opacity: 0.42,
       }),
     );
     this.turntable.add(gridLine);

@@ -1,4 +1,5 @@
 import { HeaderNav } from "@/components/HeaderNav";
+import { ScrollContinuum } from "@/components/ScrollContinuum";
 import { TimelapseSection } from "@/components/TimelapseSection";
 import { AnatomySection } from "@/components/AnatomySection";
 import { CapabilitiesSection } from "@/components/CapabilitiesSection";
@@ -16,8 +17,14 @@ export default function HomePage() {
       >
         Skip to content
       </a>
+
+      <ScrollContinuum />
       <HeaderNav />
-      <main id="main-content">
+
+      <main
+        id="main-content"
+        className="continuum-stage relative z-10 flex-1"
+      >
         <TimelapseSection />
         <AnatomySection />
         <CapabilitiesSection />
@@ -25,7 +32,10 @@ export default function HomePage() {
         <MaterialWallSection />
         <InquirySection />
       </main>
-      <BrutalistFooter />
+
+      <div className="relative z-10">
+        <BrutalistFooter />
+      </div>
     </>
   );
 }

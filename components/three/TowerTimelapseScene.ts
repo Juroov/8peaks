@@ -11,6 +11,7 @@ import {
   createLensFlareTextures,
   createPavementTextures,
   createSoilGravelTextures,
+  createSolarPanelPbrTextures,
 } from "@/lib/three/materials";
 import { createCinemaPipeline, type CinemaPipeline } from "@/lib/three/postprocessing";
 import { loadOptionalGlb } from "@/lib/three/glbLoader";
@@ -190,7 +191,7 @@ const SKY_FRAG = /* glsl */ `
       sin(ang * 7.0 - 1.2) * 0.009 +
       sin(ang * 13.0 + 2.4) * 0.004;
     if (dir.y < ridge && dir.y > -0.04) {
-      float ridgeAlpha = smoothstep(ridge, ridge - 0.006, dir.y);
+      float ridgeAlpha = 1.0 - smoothstep(ridge - 0.006, ridge, dir.y);
       vec3 ridgeCol = mix(uHorizonColor * 0.56, vec3(0.032, 0.04, 0.058), 0.35 + uDusk * 0.3);
       col = mix(col, ridgeCol, ridgeAlpha * 0.78);
     }
@@ -330,11 +331,11 @@ export class TowerTimelapseScene {
     uTime: { value: 0.0 },
   };
 
-  // Horizon/lighting palette
-  private readonly dawnHorizon = new THREE.Color("#45546c");
-  private readonly morningHorizon = new THREE.Color("#6b87a8");
-  private readonly goldenHorizon = new THREE.Color("#8e553b");
-  private readonly duskHorizon = new THREE.Color("#121826");
+  // Horizon/lighting palette tuned for cinematic dusk blending seamlessly into #0c0e12
+  private readonly dawnHorizon = new THREE.Color("#3c4b62");
+  private readonly morningHorizon = new THREE.Color("#637fa2");
+  private readonly goldenHorizon = new THREE.Color("#9e5838");
+  private readonly duskHorizon = new THREE.Color("#0c0e12");
 
   private readonly dawnSunColor = new THREE.Color("#d0dff0");
   private readonly morningSunColor = new THREE.Color("#f5f7fb");
@@ -700,19 +701,22 @@ export class TowerTimelapseScene {
     this.scene.add(this.safetyFenceGroup);
     this.buildSurroundingCity();
 
-    // Shared clearcoated photovoltaic panel material for MSPV ground arrays & rooftop Solar PV
-    const solarTex = this.createSolarPanelTexture();
-    this.extraTextures.push(solarTex);
+    // Shared clearcoated monocrystalline PV panel material for MSPV ground arrays & rooftop Solar PV
+    const solarPbr = createSolarPanelPbrTextures();
+    this.extraTextures.push(solarPbr.map, solarPbr.bumpMap, solarPbr.roughnessMap);
     const solarPanelMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      map: solarTex,
+      map: solarPbr.map,
+      bumpMap: solarPbr.bumpMap,
+      bumpScale: 0.012,
+      roughnessMap: solarPbr.roughnessMap,
       roughness: 0.16,
-      metalness: 0.56,
+      metalness: 0.62,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      ior: 1.52,
-      reflectivity: 0.96,
-      envMapIntensity: 1.5,
+      clearcoatRoughness: 0.04,
+      ior: 1.54,
+      reflectivity: 0.98,
+      envMapIntensity: 1.75,
     });
     this.buildGroundMspvArrays(solarPanelMat, galvSteelMat, coreConcreteMat, contactShadowTex);
 
@@ -1143,7 +1147,7 @@ export class TowerTimelapseScene {
   }
 
   private buildAtmosphericDust(): { points: THREE.Points; mat: THREE.ShaderMaterial } {
-    const count = 140;
+    const count = 210;
     const positions = new Float32Array(count * 3);
     const phases = new Float32Array(count);
 
@@ -1154,9 +1158,9 @@ export class TowerTimelapseScene {
     };
 
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (rand() - 0.5) * 52;
-      positions[i * 3 + 1] = 1 + rand() * 34;
-      positions[i * 3 + 2] = (rand() - 0.5) * 38;
+      positions[i * 3] = (rand() - 0.5) * 56;
+      positions[i * 3 + 1] = 1 + rand() * 36;
+      positions[i * 3 + 2] = (rand() - 0.5) * 42;
       phases[i] = rand();
     }
 
@@ -1515,58 +1519,6 @@ export class TowerTimelapseScene {
     group.add(beacon);
 
     return group;
-  }
-
-  private createSolarPanelTexture(): THREE.CanvasTexture {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 256;
-    const ctx = canvas.getContext("2d")!;
-
-    const grad = ctx.createLinearGradient(0, 0, 512, 256);
-    grad.addColorStop(0, "#0b1e3b");
-    grad.addColorStop(0.5, "#153461");
-    grad.addColorStop(1, "#09182e");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
-
-    const cw = 512 / 10;
-    const ch = 256 / 4;
-    ctx.strokeStyle = "rgba(190, 214, 240, 0.62)";
-    ctx.lineWidth = 2;
-    for (let c = 1; c < 10; c++) {
-      ctx.beginPath();
-      ctx.moveTo(c * cw, 0);
-      ctx.lineTo(c * cw, 256);
-      ctx.stroke();
-    }
-    for (let r = 1; r < 4; r++) {
-      ctx.beginPath();
-      ctx.moveTo(0, r * ch);
-      ctx.lineTo(512, r * ch);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = "rgba(218, 232, 248, 0.22)";
-    ctx.lineWidth = 1;
-    for (let c = 0; c < 10; c++) {
-      for (const offset of [0.33, 0.66]) {
-        ctx.beginPath();
-        ctx.moveTo(c * cw + cw * offset, 0);
-        ctx.lineTo(c * cw + cw * offset, 256);
-        ctx.stroke();
-      }
-    }
-
-    ctx.strokeStyle = "#bcc6d2";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, 502, 246);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    return tex;
   }
 
   private buildPccpRoadwayAndGrouting(
@@ -2130,7 +2082,7 @@ export class TowerTimelapseScene {
     if (this.getProgress) {
       this.targetProgress = clamp01(this.getProgress());
     }
-    const damp = 1 - Math.exp(-8 * dt);
+    const damp = 1 - Math.exp(-10.5 * dt);
     this.currentProgress += (this.targetProgress - this.currentProgress) * damp;
     if (Math.abs(this.targetProgress - this.currentProgress) < 0.0001) {
       this.currentProgress = this.targetProgress;
@@ -2165,7 +2117,7 @@ export class TowerTimelapseScene {
     this.tmpColor.lerp(this.duskHorizon, toDusk);
     this.bgColor.copy(this.tmpColor);
     this.fog.color.copy(this.tmpColor);
-    this.fog.density = lerp(0.0095, 0.0068, toMorning * 0.5) + toDusk * 0.0024;
+    this.fog.density = lerp(0.0105, 0.0072, toMorning * 0.5) + toDusk * 0.0038;
 
     const sunAz = lerp(-0.5, 1.85, p);
     const sunEl = 16 + Math.sin(clamp01(p * 1.15) * Math.PI) * 26 - toDusk * 14;

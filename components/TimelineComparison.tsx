@@ -633,14 +633,25 @@ export function TimelineComparison() {
     <section
       id="timeline"
       aria-labelledby="timeline-heading"
-      className="relative bg-slate-deep text-ink-light py-24 md:py-32 border-t border-slate-line"
+      className="relative bg-transparent text-ink-light py-28 md:py-40 overflow-x-clip"
     >
-      <div className="mx-auto max-w-7xl px-6 md:px-10">
+      {/* Soft ambient architectural glow behind optical comparison viewport */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[56%] h-[680px] w-[1120px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,107,43,0.075)_0%,rgba(232,201,136,0.04)_36%,rgba(12,14,18,0)_72%)] blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 top-16 h-[420px] w-[520px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,74,98,0.16)_0%,rgba(12,14,18,0)_70%)] blur-2xl"
+      />
+
+      <div className="relative mx-auto max-w-7xl px-6 md:px-10">
         {/* Header Row */}
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-12">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-14 md:mb-16">
           <div className="max-w-2xl">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-safety mb-4">
-              Act 04 · Stage Comparison
+            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety mb-5">
+              <span className="inline-block h-px w-7 bg-safety/80" aria-hidden="true" />
+              Field Progression · Stage Comparison
             </p>
             <h2
               id="timeline-heading"
@@ -648,9 +659,9 @@ export function TimelineComparison() {
             >
               Field execution, ground to commissioning
             </h2>
-            <p className="mt-5 text-base md:text-lg text-ink-light-muted leading-[1.55] max-w-[58ch]">
-              Drag across the frame or use arrow keys to compare active site
-              preparation against completed Philippine civil, building, and
+            <p className="mt-5 text-base md:text-lg text-ink-light-muted leading-[1.6] max-w-[58ch]">
+              Drag across the optical frame or use arrow keys to compare active
+              site preparation against completed Philippine civil, building, and
               solar PV works.
             </p>
           </div>
@@ -660,7 +671,7 @@ export function TimelineComparison() {
             role="tablist"
             aria-label="Select 8PEAKS project comparison"
             onKeyDown={handleProjectKeyDown}
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-1.5 p-1 rounded-full bg-white/[0.03] ring-1 ring-white/[0.07] backdrop-blur-sm self-start lg:self-end"
           >
             {PROJECTS.map((project, index) => {
               const isSelected = project.id === activeId;
@@ -677,10 +688,10 @@ export function TimelineComparison() {
                   aria-controls={`panel-${project.id}`}
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => setActiveId(project.id)}
-                  className={`px-4 py-2.5 text-xs font-mono uppercase tracking-[0.12em] border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                  className={`px-4 py-2 rounded-full text-[11px] font-mono uppercase tracking-[0.11em] transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
                     isSelected
-                      ? "bg-safety text-ink-dark border-safety font-semibold"
-                      : "bg-slate-surface text-ink-light-muted border-slate-line hover:text-ink-light hover:border-ink-light-muted"
+                      ? "bg-safety text-ink-dark font-semibold shadow-[0_6px_24px_-6px_rgba(255,107,43,0.6)]"
+                      : "text-ink-light-muted hover:text-ink-light hover:bg-white/[0.05]"
                   }`}
                 >
                   {project.name}
@@ -690,29 +701,32 @@ export function TimelineComparison() {
           </div>
         </div>
 
-        {/* Comparison Viewport */}
+        {/* Tactile Optical Comparison Viewport */}
         <div
           id={`panel-${activeProject.id}`}
           role="tabpanel"
           aria-labelledby={`tab-${activeProject.id}`}
-          className="border border-slate-line bg-obsidian"
+          className="relative"
         >
-          {/* Top Metadata Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6 border-b border-slate-line text-[11px] font-mono uppercase tracking-[0.14em] text-ink-light-muted">
+          {/* Floating Telemetry Bar above the lens */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 px-1 text-[11px] font-mono uppercase tracking-[0.15em] text-ink-light-muted">
             <div className="flex items-center gap-3">
-              <span className="inline-block h-2 w-2 rounded-full bg-safety" aria-hidden="true" />
+              <span
+                className="inline-block h-1.5 w-1.5 rounded-full bg-safety shadow-[0_0_10px_rgba(255,107,43,0.9)]"
+                aria-hidden="true"
+              />
               <span className="text-ink-light font-medium">{activeProject.name}</span>
-              <span className="hidden sm:inline text-slate-line">/</span>
+              <span className="hidden sm:inline text-white/20">/</span>
               <span className="hidden sm:inline">{activeProject.typology}</span>
             </div>
             <div className="flex items-center gap-4 tabular-nums">
-              <span className="hidden md:inline">{activeProject.scopeTag}</span>
+              <span className="hidden md:inline text-amber/85">{activeProject.scopeTag}</span>
               <span>{activeProject.location}</span>
             </div>
           </div>
 
-          {/* Interactive Split-Screen Frame */}
-          <div className="relative aspect-[16/10] md:aspect-[16/9] w-full overflow-hidden select-none bg-obsidian touch-pan-y">
+          {/* Interactive Split-Screen Architectural Lens */}
+          <div className="relative aspect-[16/10] md:aspect-[16/9] w-full overflow-hidden rounded-[4px] select-none bg-[#090b0f] shadow-[0_42px_110px_-30px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.12)] ring-1 ring-white/[0.09] touch-pan-y">
             {/* After Layer (Real Field Photo with SVG Fallback) */}
             <div className="absolute inset-0">
               {failedImages[`${activeProject.id}-after`] ? (
@@ -722,17 +736,17 @@ export function TimelineComparison() {
                   uid={uid}
                 />
               ) : (
-                  <Image
-                    key={`${activeProject.id}-after`}
-                    src={activeProject.afterPhoto}
-                    alt={activeProject.afterAlt}
-                    fill
-                    loading="eager"
-                    decoding="sync"
-                    sizes="(max-width: 768px) 100vw, 1240px"
-                    className={`object-cover ${activeProject.afterPosition} contrast-[1.04] saturate-[0.94]`}
-                    onError={() => markImageFailed(`${activeProject.id}-after`)}
-                  />
+                <Image
+                  key={`${activeProject.id}-after`}
+                  src={activeProject.afterPhoto}
+                  alt={activeProject.afterAlt}
+                  fill
+                  loading="eager"
+                  decoding="sync"
+                  sizes="(max-width: 768px) 100vw, 1240px"
+                  className={`object-cover ${activeProject.afterPosition} contrast-[1.06] saturate-[0.96] brightness-[0.98]`}
+                  onError={() => markImageFailed(`${activeProject.id}-after`)}
+                />
               )}
             </div>
 
@@ -748,41 +762,49 @@ export function TimelineComparison() {
                   uid={uid}
                 />
               ) : (
-                  <Image
-                    key={`${activeProject.id}-before`}
-                    src={activeProject.beforePhoto}
-                    alt={activeProject.beforeAlt}
-                    fill
-                    loading="eager"
-                    decoding="sync"
-                    sizes="(max-width: 768px) 100vw, 1240px"
-                    className={`object-cover ${activeProject.beforePosition} contrast-[1.05] saturate-[0.88]`}
-                    onError={() => markImageFailed(`${activeProject.id}-before`)}
-                  />
+                <Image
+                  key={`${activeProject.id}-before`}
+                  src={activeProject.beforePhoto}
+                  alt={activeProject.beforeAlt}
+                  fill
+                  loading="eager"
+                  decoding="sync"
+                  sizes="(max-width: 768px) 100vw, 1240px"
+                  className={`object-cover ${activeProject.beforePosition} contrast-[1.06] saturate-[0.87] brightness-[0.93]`}
+                  onError={() => markImageFailed(`${activeProject.id}-before`)}
+                />
               )}
             </div>
 
-            {/* Architectural Legibility Scrims for Corner Metadata */}
+            {/* Cohesive Optical Edge Vignette & Legibility Scrims */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-obsidian/70 via-obsidian/28 to-transparent"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_54%,rgba(8,10,14,0.46)_100%)]"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-obsidian/75 via-obsidian/25 to-transparent"
+              className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-obsidian/72 via-obsidian/22 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-obsidian/80 via-obsidian/24 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
             />
 
-            {/* Corner State Labels */}
+            {/* Corner Stage Readouts — frosted architectural glass */}
             <div
               className={`pointer-events-none absolute top-4 left-4 md:top-6 md:left-6 max-w-[44%] transition-opacity duration-200 ${
                 split < 16 ? "opacity-0" : "opacity-100"
               }`}
             >
-              <div className="inline-block bg-obsidian/85 backdrop-blur-sm border border-slate-line px-3 py-2">
-                <p className="font-mono text-[10px] md:text-xs font-medium uppercase tracking-[0.14em] text-safety">
+              <div className="inline-block rounded-[2px] bg-obsidian/72 backdrop-blur-md ring-1 ring-white/[0.1] px-3.5 py-2 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.75)]">
+                <p className="font-mono text-[10px] md:text-[11px] font-medium uppercase tracking-[0.16em] text-safety">
                   {activeProject.beforeLabel}
                 </p>
-                <p className="hidden sm:block text-xs text-ink-light-muted mt-0.5">
+                <p className="hidden sm:block text-xs text-ink-light/75 mt-0.5">
                   {activeProject.beforeSub}
                 </p>
               </div>
@@ -793,20 +815,37 @@ export function TimelineComparison() {
                 split > 84 ? "opacity-0" : "opacity-100"
               }`}
             >
-              <div className="inline-block bg-obsidian/85 backdrop-blur-sm border border-slate-line px-3 py-2">
-                <p className="font-mono text-[10px] md:text-xs font-medium uppercase tracking-[0.14em] text-amber">
+              <div className="inline-block rounded-[2px] bg-obsidian/72 backdrop-blur-md ring-1 ring-white/[0.1] px-3.5 py-2 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.75)]">
+                <p className="font-mono text-[10px] md:text-[11px] font-medium uppercase tracking-[0.16em] text-amber">
                   {activeProject.afterLabel}
                 </p>
-                <p className="hidden sm:block text-xs text-ink-light-muted mt-0.5">
+                <p className="hidden sm:block text-xs text-ink-light/75 mt-0.5">
                   {activeProject.afterSub}
                 </p>
               </div>
             </div>
 
+            {/* Subtle Bottom Vernier Calibration Scale */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none hidden sm:flex absolute bottom-0 inset-x-0 h-5 items-end justify-between px-6 pb-0 opacity-45"
+            >
+              {Array.from({ length: 21 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={`w-px ${
+                    idx % 5 === 0 ? "h-3 bg-white/70" : "h-1.5 bg-white/35"
+                  }`}
+                />
+              ))}
+            </div>
+
             {/* Bottom Coordinate Watermark */}
-            <div className="pointer-events-none hidden sm:flex absolute bottom-4 left-6 right-6 justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-ink-light/70">
+            <div className="pointer-events-none hidden sm:flex absolute bottom-6 left-6 right-6 justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-ink-light/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
               <span>{activeProject.regionTag}</span>
-              <span className="tabular-nums">SPLIT {String(split).padStart(2, "0")}%</span>
+              <span className="tabular-nums">
+                {String(split).padStart(2, "0")} / {String(100 - split).padStart(2, "0")}
+              </span>
             </div>
 
             {/* Accessible Native Range Input Overlay */}
@@ -822,73 +861,107 @@ export function TimelineComparison() {
               className="peer absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0 touch-pan-y"
             />
 
-            {/* Visual Safety-Orange Divider Line & Handle */}
+            {/* Precision Optical Divider Line & Brushed Metal/Glass Handle */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-safety -translate-x-1/2"
+              className="pointer-events-none absolute inset-y-0 z-10 w-px -translate-x-1/2 bg-white/85 shadow-[0_0_12px_rgba(255,107,43,0.45),0_0_2px_rgba(0,0,0,0.9)]"
               style={{ left: `${split}%` }}
             >
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-12 w-12 items-center justify-center rounded-full bg-safety text-ink-dark shadow-[0_6px_24px_rgba(0,0,0,0.45)] border-2 border-obsidian transition-transform duration-150">
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="square"
-                  strokeLinejoin="miter"
-                >
-                  <path d="M9 7l-5 5 5 5" />
-                  <path d="M15 7l5 5-5 5" />
-                </svg>
+              {/* Soft optical depth band */}
+              <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-5 bg-gradient-to-r from-black/25 via-transparent to-black/25" />
+
+              {/* Safety-orange top & bottom vernier index pips */}
+              <span className="absolute top-0 left-1/2 -translate-x-1/2 h-3.5 w-[3px] bg-safety shadow-[0_0_10px_rgba(255,107,43,0.8)]" />
+              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-3.5 w-[3px] bg-safety shadow-[0_0_10px_rgba(255,107,43,0.8)]" />
+
+              {/* Brushed Metal / Glass Optical Puck */}
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-14 w-14 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_28%,rgba(255,255,255,0.28)_0%,rgba(28,33,42,0.86)_52%,rgba(10,12,16,0.96)_100%)] backdrop-blur-md ring-1 ring-white/35 shadow-[0_14px_38px_rgba(0,0,0,0.72),0_0_0_1px_rgba(255,107,43,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] transition-transform duration-200">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full ring-1 ring-inset ring-white/15 bg-black/25 text-ink-light">
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M9.5 8l-4 4 4 4" />
+                    <path d="M14.5 8l4 4-4 4" />
+                  </svg>
+                </div>
+                <span className="absolute -left-2 top-1/2 -translate-y-1/2 h-px w-2 bg-safety" />
+                <span className="absolute -right-2 top-1/2 -translate-y-1/2 h-px w-2 bg-amber" />
               </div>
             </div>
 
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-30 opacity-0 peer-focus-visible:opacity-100 ring-2 ring-inset ring-safety"
+              className="pointer-events-none absolute inset-0 z-30 opacity-0 peer-focus-visible:opacity-100 ring-2 ring-inset ring-safety rounded-[4px]"
             />
           </div>
 
-          {/* Quick Jump Control & Summary Bar */}
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between px-4 py-4 md:px-6 border-t border-slate-line bg-slate-deep/60">
-            <p className="text-sm text-ink-light-muted max-w-[62ch]">
+          {/* Summary & Quick-Jump Control Row — open floating layout */}
+          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between pt-7 pb-8 px-1">
+            <p className="text-sm md:text-[0.95rem] text-ink-light-muted leading-[1.6] max-w-[62ch]">
               {activeProject.summary}
             </p>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 p-1 rounded-full bg-white/[0.03] ring-1 ring-white/[0.07]">
               <button
                 type="button"
                 onClick={() => setSplit(100)}
-                className="px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] border border-slate-line text-ink-light-muted hover:text-ink-light hover:border-safety transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                className={`px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                  split === 100
+                    ? "bg-white/12 text-ink-light"
+                    : "text-ink-light-muted hover:text-ink-light"
+                }`}
               >
                 Site Prep
               </button>
               <button
                 type="button"
                 onClick={() => setSplit(50)}
-                className="px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] border border-slate-line text-ink-light-muted hover:text-ink-light hover:border-safety transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                className={`px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                  split === 50
+                    ? "bg-white/12 text-ink-light"
+                    : "text-ink-light-muted hover:text-ink-light"
+                }`}
               >
                 50 / 50
               </button>
               <button
                 type="button"
                 onClick={() => setSplit(0)}
-                className="px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] border border-slate-line text-ink-light-muted hover:text-ink-light hover:border-safety transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                className={`px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                  split === 0
+                    ? "bg-white/12 text-ink-light"
+                    : "text-ink-light-muted hover:text-ink-light"
+                }`}
               >
                 Completed
               </button>
             </div>
           </div>
 
-          {/* Authentic Project Metadata Strip */}
-          <dl className="grid grid-cols-2 lg:grid-cols-4 border-t border-slate-line divide-y lg:divide-y-0 divide-x divide-slate-line bg-obsidian">
-            {activeProject.metrics.map((metric) => (
-              <div key={metric.label} className="px-5 py-6 md:px-7">
-                <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-light-muted">
+          {/* Open Architectural Metadata Strip — zero wireframe boxes */}
+          <dl className="relative grid grid-cols-2 lg:grid-cols-4 gap-y-8 gap-x-8 pt-8 px-1">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/14 via-white/8 to-transparent"
+            />
+            {activeProject.metrics.map((metric, idx) => (
+              <div key={metric.label} className="relative pl-0 lg:pl-6">
+                {idx > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="hidden lg:block absolute left-0 top-1 bottom-1 w-px bg-gradient-to-b from-white/14 via-white/6 to-transparent"
+                  />
+                )}
+                <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-light-muted">
                   {metric.label}
                 </dt>
-                <dd className="mt-2 font-mono text-xl md:text-2xl font-medium tracking-[-0.02em] text-ink-light tabular-nums">
+                <dd className="mt-2 font-mono text-lg md:text-xl font-medium tracking-[-0.02em] text-ink-light tabular-nums">
                   {metric.value}
                 </dd>
               </div>

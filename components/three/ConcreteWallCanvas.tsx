@@ -308,16 +308,16 @@ const FRAGMENT_SHADER = /* glsl */ `
       float sampleH = boardHeightFast(sampleUv, aspect) * heightScale;
       float rayZ = startZ + marchDist * slopeZ;
       float occ = sampleH - rayZ;
-      float penumbra = 0.0018 + marchDist * 0.15;
+      float penumbra = 0.0014 + marchDist * 0.12;
       float stepVis = 1.0 - smoothstep(0.0, penumbra, occ);
       minVis = min(minVis, stepVis);
       // Soft penumbra weighting: closer occluders cast crisper shadows
-      shadowAccum += (1.0 - stepVis) * (1.0 - t * 0.55);
+      shadowAccum += (1.0 - stepVis) * (1.0 - t * 0.52);
     }
 
-    float softShadow = clamp(1.0 - shadowAccum * 0.28, 0.0, 1.0);
-    float combined = mix(minVis, softShadow, 0.42);
-    return mix(0.22, 1.0, combined);
+    float softShadow = clamp(1.0 - shadowAccum * 0.32, 0.0, 1.0);
+    float combined = mix(minVis, softShadow, 0.40);
+    return mix(0.16, 1.0, combined);
   }
 
   // Cook-Torrance GGX PBR functions
@@ -406,12 +406,17 @@ const FRAGMENT_SHADER = /* glsl */ `
     float hU = boardHeightFull(uv + vec2(0.0, eps.y), vUv + vec2(0.0, eps.y), aspect, (uv + vec2(0.0, eps.y)) * vec2(1.75 * aspect, 1.75));
     float hD = boardHeightFull(uv - vec2(0.0, eps.y), vUv - vec2(0.0, eps.y), aspect, (uv - vec2(0.0, eps.y)) * vec2(1.75 * aspect, 1.75));
 
-    float normalStrength = 3.25;
+    float normalStrength = 3.65;
     vec3 N = normalize(vec3(
       (hL - hR) * normalStrength,
       (hD - hU) * normalStrength,
       1.0
     ));
+
+    // Tactile micro-aggregate normal perturbation for crisp mineral sparkle under raking lamp
+    float microX = noise2(vec2(uv.x * aspect, uv.y) * 145.0) - 0.5;
+    float microY = noise2(vec2(uv.x * aspect, uv.y) * 145.0 + vec2(37.2, 19.4)) - 0.5;
+    N = normalize(N + vec3(microX, microY, 0.0) * 0.14);
 
     // Concrete base albedo with curing moisture mottling, efflorescence & hairline cracks
     vec3 texAlbedo = texture2D(uAlbedoMap, texUv).rgb;
@@ -468,12 +473,15 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec3 kD = (vec3(1.0) - F) * (1.0 - metalness);
     vec3 diffuse = kD * baseColor / PI;
 
-    // Warm tungsten inverse-square falloff
-    float radiusFalloff = 1.0 / (0.13 + lightDist * lightDist * mix(4.1, 2.65, uLightActive));
-    vec3 lampCore = vec3(1.0, 0.94, 0.85);
-    vec3 lampEdge = vec3(1.0, 0.70, 0.42);
-    vec3 lampColor = mix(lampCore, lampEdge, smoothstep(0.05, 0.88, lightDist));
-    float lampPower = mix(2.75, 4.35, uLightActive);
+    // Realistic halogen work-lamp beam with reflector hotspot & warm-to-amber falloff
+    float radiusFalloff = 1.0 / (0.11 + lightDist * lightDist * mix(4.6, 2.85, uLightActive));
+    float beamCone = 1.0 - smoothstep(0.08, 1.35, lightDist);
+    vec3 lampCore = vec3(1.0, 0.96, 0.88);
+    vec3 lampMid = vec3(1.0, 0.78, 0.50);
+    vec3 lampEdge = vec3(0.95, 0.54, 0.28);
+    vec3 lampColor = mix(lampCore, lampMid, smoothstep(0.04, 0.42, lightDist));
+    lampColor = mix(lampColor, lampEdge, smoothstep(0.40, 0.95, lightDist));
+    float lampPower = mix(2.95, 4.85, uLightActive) * mix(0.62, 1.0, beamCone);
     vec3 radiance = lampColor * radiusFalloff * lampPower;
 
     vec3 directLight = (diffuse + specular) * radiance * NdotL * microShadow;
@@ -483,28 +491,28 @@ const FRAGMENT_SHADER = /* glsl */ `
     float sssHotspot = exp(-lightDist * lightDist * 10.5) * mix(0.18, 0.34, uLightActive);
     vec3 subsurface = vec3(1.0, 0.68, 0.42) * baseColor * wrapDiff * sssHotspot * mix(0.45, 1.0, microShadow);
 
-    // Cool architectural skylight hemisphere bounce on unlit valleys
+    // Cool architectural skylight hemisphere bounce on unlit shadow valleys
     float hemiMix = N.y * 0.5 + 0.5;
-    vec3 skyBounce = vec3(0.48, 0.58, 0.74);
-    vec3 groundBounce = vec3(0.20, 0.19, 0.17);
+    vec3 skyBounce = vec3(0.42, 0.56, 0.78);
+    vec3 groundBounce = vec3(0.14, 0.13, 0.12);
     vec3 hemiColor = mix(groundBounce, skyBounce, hemiMix);
-    float cavityAo = mix(0.74, 1.08, clamp(hC, 0.0, 1.0));
-    vec3 ambient = baseColor * hemiColor * 1.02 * seamAo * cavityAo;
+    float cavityAo = mix(0.68, 1.08, clamp(hC, 0.0, 1.0));
+    vec3 ambient = baseColor * hemiColor * 0.96 * seamAo * cavityAo;
 
-    // Soft volumetric dust halo + delicate horizontal anamorphic work-lamp lens streak
-    float beamHalo = exp(-lightDist * lightDist * 5.0) * mix(0.065, 0.12, uLightActive);
-    vec3 volumetricDust = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.72, 0.44), smoothstep(0.0, 0.52, lightDist)) * beamHalo;
+    // Soft volumetric dust halo + delicate horizontal anamorphic halogen streak
+    float beamHalo = exp(-lightDist * lightDist * 5.2) * mix(0.068, 0.135, uLightActive);
+    vec3 volumetricDust = mix(vec3(1.0, 0.88, 0.70), vec3(1.0, 0.68, 0.38), smoothstep(0.0, 0.55, lightDist)) * beamHalo;
 
     vec2 lensD = fragXY - lightPos.xy;
-    float streakCore = exp(-abs(lensD.y) * 62.0) * exp(-abs(lensD.x) * 3.6);
-    float streakWide = exp(-abs(lensD.y) * 24.0) * exp(-abs(lensD.x) * 2.1);
-    float streakMask = mix(0.028, 0.088, uLightActive);
-    vec3 anamorphicStreak = mix(vec3(1.0, 0.82, 0.56), vec3(0.72, 0.86, 1.0), smoothstep(0.18, 0.72, abs(lensD.x)))
-                          * (streakCore * 0.72 + streakWide * 0.28) * streakMask;
+    float streakCore = exp(-abs(lensD.y) * 64.0) * exp(-abs(lensD.x) * 3.4);
+    float streakWide = exp(-abs(lensD.y) * 24.0) * exp(-abs(lensD.x) * 2.0);
+    float streakMask = mix(0.032, 0.095, uLightActive);
+    vec3 anamorphicStreak = mix(vec3(1.0, 0.84, 0.58), vec3(0.72, 0.86, 1.0), smoothstep(0.18, 0.72, abs(lensD.x)))
+                          * (streakCore * 0.74 + streakWide * 0.26) * streakMask;
 
     vec3 color = directLight + subsurface + ambient + volumetricDust + anamorphicStreak;
 
-    // Expanding safety-orange acoustic impulse ring on knock
+    // Expanding tactile acoustic impulse wave & specular edge catch on knock
     if (uKnockStrength > 0.001) {
       vec2 kd = (vUv - uKnockOrigin) * vec2(aspect, 1.0);
       float dist = length(kd);
@@ -516,26 +524,31 @@ const FRAGMENT_SHADER = /* glsl */ `
           float fade = 1.0 - (uKnockAge / 0.9);
           color += vec3(1.9, 0.58, 0.18) * (staticRing * 1.0 + innerGlow) * fade;
         }
-      } else if (uKnockAge < 1.9) {
-        float r1 = uKnockAge * 0.82;
+      } else if (uKnockAge < 2.0) {
+        float r1 = uKnockAge * 0.84;
         float r2 = max(0.0, uKnockAge - 0.09) * 0.62;
-        float ring1 = exp(-pow((dist - r1) * 44.0, 2.0));
+        float ring1 = exp(-pow((dist - r1) * 46.0, 2.0));
+        float trough = exp(-pow((dist - (r1 - 0.025)) * 36.0, 2.0));
         float ring2 = exp(-pow((dist - r2) * 32.0, 2.0)) * step(0.09, uKnockAge);
-        float centerFlash = exp(-dist * 14.0) * exp(-uKnockAge * 7.5);
-        float fade = exp(-uKnockAge * 2.0);
-        vec3 pulseColor = mix(vec3(2.1, 0.62, 0.18), vec3(1.4, 0.98, 0.56), 0.24);
-        color += pulseColor * (ring1 * 0.95 + ring2 * 0.45 + centerFlash * 0.82) * fade * uKnockStrength;
+        float centerFlash = exp(-dist * 13.0) * exp(-uKnockAge * 7.2);
+        float fade = exp(-uKnockAge * 1.9);
+        // Subtle grazing relief glint traveling along concrete ridges
+        float ridgeGlint = (1.0 - clamp(N.z, 0.0, 1.0)) * 2.4;
+        vec3 pulseColor = mix(vec3(2.2, 0.64, 0.18), vec3(1.5, 1.05, 0.62), 0.28);
+        color *= (1.0 - trough * 0.22 * fade * uKnockStrength);
+        color += pulseColor * (ring1 * (0.9 + ridgeGlint * 0.55) + ring2 * 0.42 + centerFlash * 0.92) * fade * uKnockStrength;
       }
     }
 
-    // Monolith edge vignette
+    // Seamless edge dissolve into obsidian #0c0e12 ground (top, bottom, and gentle sides)
     vec2 vigUv = vUv * 2.0 - 1.0;
-    float vignette = 1.0 - smoothstep(0.52, 1.40, length(vigUv * vec2(0.84, 1.05)));
-    color *= mix(0.50, 1.0, vignette);
+    float sideVig = 1.0 - smoothstep(0.56, 1.38, length(vigUv * vec2(0.84, 1.02)));
+    color *= mix(0.46, 1.0, sideVig);
 
     // AgX-inspired highlight rolloff + approximate sRGB encode + micro dithering
     color = applyAgX(color);
     color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2));
+    // Soft true-alpha CSS maskImage on parent handles seamless blending over ScrollContinuum
     float grain = (hash21(gl_FragCoord.xy) - 0.5) * 0.011;
     color = clamp(color + grain, 0.0, 1.0);
 

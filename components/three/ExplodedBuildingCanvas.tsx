@@ -39,7 +39,7 @@ function CutawaySvgFallback({
 }) {
   return (
     <div
-      className="flex h-full w-full flex-col items-center justify-center bg-concrete-light px-4 py-6"
+      className="flex h-full w-full flex-col items-center justify-center bg-transparent px-4 py-6"
       role="img"
       aria-label="Architectural isometric cutaway diagram of the five 8PEAKS execution layers"
     >
@@ -54,7 +54,7 @@ function CutawaySvgFallback({
           y1="20"
           x2="240"
           y2="470"
-          stroke="#c8c4bc"
+          stroke="#2c333f"
           strokeDasharray="4 6"
           strokeWidth="1"
         />
@@ -64,17 +64,17 @@ function CutawaySvgFallback({
           rx="155"
           ry="34"
           fill="none"
-          stroke="#c8c4bc"
+          stroke="#2c333f"
           strokeWidth="1"
         />
 
         {FALLBACK_TIERS.map((tier) => {
           const isSelected = tier.id === selectedTier;
           const y = tier.baseY + tier.offset * explosion;
-          const stroke = isSelected ? "#ff6b2b" : "#262b33";
-          const fillTop = isSelected ? "#ffe7db" : "#e5e2da";
-          const fillLeft = isSelected ? "#f6c9b3" : "#ccc8bf";
-          const fillRight = isSelected ? "#efa686" : "#b4afa5";
+          const stroke = isSelected ? "#ff6b2b" : "#3a4454";
+          const fillTop = isSelected ? "#3a251c" : "#1e232b";
+          const fillLeft = isSelected ? "#2c1b14" : "#171b22";
+          const fillRight = isSelected ? "#22140e" : "#11151b";
 
           return (
             <g
@@ -105,15 +105,15 @@ function CutawaySvgFallback({
               {/* Tier 05 PV panel hint */}
               {tier.id === "tier_05" && (
                 <>
-                  <line x1="175" y1="6" x2="265" y2="-18" stroke="#173258" strokeWidth="5" />
-                  <line x1="208" y1="16" x2="298" y2="-8" stroke="#173258" strokeWidth="5" />
+                  <line x1="175" y1="6" x2="265" y2="-18" stroke="#3b6cb3" strokeWidth="5" />
+                  <line x1="208" y1="16" x2="298" y2="-8" stroke="#3b6cb3" strokeWidth="5" />
                 </>
               )}
               {/* Tier 02 HDPE conduit hint */}
               {tier.id === "tier_02" && (
                 <>
                   <line x1="168" y1="8" x2="256" y2="30" stroke="#ff6b2b" strokeWidth="3" />
-                  <line x1="196" y1="0" x2="284" y2="22" stroke="#1f2329" strokeWidth="3" />
+                  <line x1="196" y1="0" x2="284" y2="22" stroke="#5c6676" strokeWidth="3" />
                 </>
               )}
               {/* Tier 01 grouted post legs */}
@@ -131,13 +131,13 @@ function CutawaySvgFallback({
                 y1="14"
                 x2="378"
                 y2="14"
-                stroke={isSelected ? "#ff6b2b" : "#9ba3b0"}
+                stroke={isSelected ? "#ff6b2b" : "#3a4454"}
                 strokeWidth="1.25"
               />
               <text
                 x="384"
                 y="18"
-                fill={isSelected ? "#121418" : "#4e5561"}
+                fill={isSelected ? "#f5f6f7" : "#9ba3b0"}
                 fontSize="10"
                 fontFamily="var(--font-jetbrains-mono), monospace"
                 fontWeight={isSelected ? "600" : "400"}
@@ -148,7 +148,7 @@ function CutawaySvgFallback({
           );
         })}
       </svg>
-      <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-dark-muted">
+      <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted">
         2D Section Mode · WebGL Unavailable
       </p>
     </div>
@@ -254,7 +254,7 @@ export default function ExplodedBuildingCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full select-none overflow-hidden bg-concrete-light"
+      className="relative h-full w-full select-none overflow-hidden bg-transparent"
       aria-hidden="true"
     />
   );

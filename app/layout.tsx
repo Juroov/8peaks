@@ -48,9 +48,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${barlowCondensed.variable} ${plusJakartaSans.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${barlowCondensed.variable} ${plusJakartaSans.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} min-h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-obsidian text-ink-light font-sans">
+      <body className="relative min-h-full flex flex-col bg-obsidian text-ink-light font-sans">
         <SmoothScrollProvider>{children}</SmoothScrollProvider>
       </body>
     </html>

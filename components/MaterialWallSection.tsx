@@ -114,14 +114,15 @@ export function MaterialWallSection() {
     <section
       id="craft"
       aria-labelledby="craft-heading"
-      className="relative bg-obsidian text-ink-light border-t border-slate-line"
+      className="relative bg-transparent text-ink-light"
     >
-      {/* Dark Intro Strip */}
-      <div className="mx-auto max-w-7xl px-6 md:px-10 py-16 md:py-20">
+      {/* Seamless Intro Header */}
+      <div className="mx-auto max-w-7xl px-6 md:px-10 pt-20 pb-10 md:pt-28 md:pb-12">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-safety mb-4">
-              Act 05 · Field Craft
+            <p className="mb-4 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-safety">
+              <span className="inline-block h-px w-6 bg-safety" aria-hidden="true" />
+              <span>Board-Formed Cast · Field Spec</span>
             </p>
             <h2
               id="craft-heading"
@@ -136,8 +137,8 @@ export function MaterialWallSection() {
           </div>
 
           <div className="flex flex-col items-start lg:items-end gap-4">
-            {/* Spec Readout */}
-            <div className="font-mono text-xs uppercase tracking-[0.14em] text-ink-light-muted border border-slate-line bg-slate-deep px-4 py-2.5 tabular-nums">
+            {/* Understated Material Spec Metadata */}
+            <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-light-muted tabular-nums">
               PCCP Pavement · RC Framing · Solar Foundation Grouting
             </div>
 
@@ -146,10 +147,10 @@ export function MaterialWallSection() {
               type="button"
               aria-pressed={soundEnabled}
               onClick={() => setSoundEnabled((prev) => !prev)}
-              className={`inline-flex items-center gap-2.5 px-4 py-2 text-xs font-mono uppercase tracking-[0.14em] border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+              className={`inline-flex items-center gap-2.5 px-4 py-2 text-xs font-mono uppercase tracking-[0.14em] border transition-colors cursor-pointer backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
                 soundEnabled
-                  ? "border-amber text-amber bg-slate-deep hover:bg-slate-surface"
-                  : "border-slate-line text-ink-light-muted bg-obsidian hover:text-ink-light hover:border-ink-light-muted"
+                  ? "border-amber/60 text-amber bg-slate-deep/60 hover:bg-slate-surface/80"
+                  : "border-white/15 text-ink-light-muted bg-transparent hover:text-ink-light hover:border-white/30"
               }`}
             >
               {soundEnabled ? (
@@ -187,19 +188,29 @@ export function MaterialWallSection() {
         </div>
       </div>
 
-      {/* Full-Bleed Tactile Concrete Relief Wall */}
+      {/* Full-Bleed Borderless Concrete Relief Wall with true-alpha vertical feather over ScrollContinuum */}
       <div
         ref={wallRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className="relative w-full h-[64vh] min-h-[460px] max-h-[760px] overflow-hidden border-t border-b border-slate-line bg-[#1c1f24]"
+        className="relative w-full h-[68vh] min-h-[480px] max-h-[780px] overflow-hidden bg-transparent"
       >
-        <ConcreteWallCanvas
-          lightTargetRef={lightTargetRef}
-          knockEvent={knockEvent}
-          reducedMotion={reducedMotion}
-          className="pointer-events-none"
-        />
+        <div
+          className="h-full w-full"
+          style={{
+            maskImage:
+              "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.72) 11%, #000 22%, #000 76%, rgba(0,0,0,0.72) 89%, transparent 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.72) 11%, #000 22%, #000 76%, rgba(0,0,0,0.72) 89%, transparent 100%)",
+          }}
+        >
+          <ConcreteWallCanvas
+            lightTargetRef={lightTargetRef}
+            knockEvent={knockEvent}
+            reducedMotion={reducedMotion}
+            className="pointer-events-none"
+          />
+        </div>
 
         {/* Full-Surface Interactive Knock Trigger (click, tap, Space, Enter) */}
         <button
@@ -210,7 +221,7 @@ export function MaterialWallSection() {
         />
 
         {/* Top Micro Architectural Formwork Labels */}
-        <div className="pointer-events-none absolute top-5 left-6 right-6 z-20 flex items-center justify-between font-mono text-[10px] md:text-[11px] uppercase tracking-[0.18em] text-ink-light/70">
+        <div className="pointer-events-none absolute top-8 left-6 right-6 z-20 flex items-center justify-between font-mono text-[10px] md:text-[11px] uppercase tracking-[0.18em] text-ink-light/70">
           <span>Civil · Building · Solar Footings</span>
           <span className="hidden sm:inline tabular-nums">
             Cast-in-Place Formwork
@@ -232,13 +243,13 @@ export function MaterialWallSection() {
           >
             Knock on it
           </span>
-          <span className="mt-4 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-light/80 bg-obsidian/55 backdrop-blur-sm border border-ink-light/15 px-3.5 py-1.5">
+          <span className="mt-4 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-light/85 bg-obsidian/55 backdrop-blur-md border border-white/10 px-4 py-1.5">
             Click, tap, or press Space
           </span>
         </div>
 
         {/* Bottom Telemetry & Live Acoustic Readout */}
-        <div className="pointer-events-none absolute bottom-5 left-6 right-6 z-20 flex flex-wrap items-center justify-between gap-3">
+        <div className="pointer-events-none absolute bottom-8 left-6 right-6 z-20 flex flex-wrap items-center justify-between gap-3">
           <div className="font-mono text-[10px] md:text-[11px] uppercase tracking-[0.16em] text-ink-light/70">
             Move cursor to rake site lamp
           </div>
@@ -246,10 +257,10 @@ export function MaterialWallSection() {
           <div
             role="status"
             aria-live="polite"
-            className={`inline-flex items-center gap-2.5 border px-4 py-2 font-mono text-xs uppercase tracking-[0.14em] tabular-nums transition-all duration-150 backdrop-blur-sm ${
+            className={`inline-flex items-center gap-2.5 border px-4 py-2 font-mono text-xs uppercase tracking-[0.14em] tabular-nums transition-all duration-150 backdrop-blur-md ${
               flashing
                 ? `border-safety bg-obsidian/90 text-safety ${reducedMotion ? "" : "scale-[1.03]"}`
-                : "border-slate-line bg-obsidian/80 text-ink-light"
+                : "border-white/12 bg-obsidian/70 text-ink-light"
             }`}
           >
             <span

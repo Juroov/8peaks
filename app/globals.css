@@ -18,6 +18,11 @@
   --ink-light-muted: #9ba3b0;   /* 7.1:1 on --obsidian */
   --ink-dark: #121418;          /* 17.5:1 on --concrete-light; 6.7:1 on --safety */
   --ink-dark-muted: #4e5561;    /* 7.0:1 on --concrete-light */
+
+  /* Continuous scroll telemetry driven via Lenis / rAF (zero React re-renders) */
+  --scroll-p: 0;
+  --scroll-vel: 0;
+  --scroll-y: 0px;
 }
 
 @theme inline {
@@ -42,17 +47,12 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
+/* Native smooth scroll intentionally disabled so Lenis owns continuous momentum cleanly */
 html {
   background-color: var(--obsidian);
   color: var(--ink-light);
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   color-scheme: dark;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
 }
 
 body {
@@ -62,6 +62,26 @@ body {
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  scrollbar-color: var(--slate-line) var(--obsidian);
+}
+
+/* Refined dark monolithic scrollbar chrome */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--obsidian);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(44, 51, 63, 0.72);
+  border-radius: 9999px;
+  border: 2px solid var(--obsidian);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(155, 163, 176, 0.55);
 }
 
 ::selection {
@@ -82,6 +102,164 @@ body {
 
 [data-surface="safety"] :focus-visible {
   outline-color: var(--ink-dark);
+}
+
+/* ============================================================================
+   Continuous-Scroll Shell, Smoked Glass & Atmospheric Dissolve Utilities
+   ============================================================================ */
+
+.continuum-stage {
+  position: relative;
+  z-index: 10;
+  isolation: auto;
+}
+
+.surface-smoked-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 20, 27, 0.8) 0%,
+    rgba(12, 14, 18, 0.72) 100%
+  );
+  border-bottom: 1px solid rgba(245, 246, 247, 0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(245, 246, 247, 0.06),
+    0 14px 40px -22px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* GPU-composited continuous progress filaments */
+.continuum-hairline-progress {
+  transform: scaleX(var(--scroll-p, 0));
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.continuum-datum-fill {
+  transform: scaleY(var(--scroll-p, 0));
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.continuum-datum-cursor {
+  top: calc(var(--scroll-p, 0) * 100%);
+  will-change: top;
+}
+
+.continuum-datum-rail {
+  opacity: var(--datum-intro-opacity, 0.3);
+}
+
+.continuum-datum-rail[data-over-footer="true"] {
+  opacity: 0;
+}
+
+/* Feathered atmospheric chapter dissolve & soft edge masks */
+.continuum-feather-y {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 9%,
+    black 91%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 9%,
+    black 91%,
+    transparent 100%
+  );
+}
+
+.continuum-feather-top {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 14%,
+    black 100%
+  );
+}
+
+.continuum-feather-bottom {
+  mask-image: linear-gradient(to bottom, black 0%, black 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    black 86%,
+    transparent 100%
+  );
+}
+
+.continuum-dissolve-veil {
+  pointer-events: none;
+  background: radial-gradient(
+    75% 100% at 50% 50%,
+    rgba(232, 201, 136, 0.045) 0%,
+    rgba(30, 35, 43, 0.06) 45%,
+    transparent 76%
+  );
+}
+
+/* Organic architectural scroll-reveal motion primitives */
+@keyframes continuum-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes continuum-unveil {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes continuum-hairline-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0.25;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.animate-continuum-rise {
+  animation: continuum-rise 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-continuum-unveil {
+  animation: continuum-unveil 880ms cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+
+.animate-continuum-hairline {
+  transform-origin: left center;
+  animation: continuum-hairline-draw 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-continuum-rise,
+  .animate-continuum-unveil,
+  .animate-continuum-hairline {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
 }
 
 /* Architectural range slider */

@@ -1,45 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-const NAV_LINKS = [
-  { href: "#timelapse", label: "Timelapse" },
-  { href: "#anatomy", label: "Anatomy" },
-  { href: "#services", label: "Capabilities" },
-  { href: "#timeline", label: "Projects" },
-  { href: "#craft", label: "Field Craft" },
-] as const;
+import { useEffect, useState, type MouseEvent } from "react";
+import {
+  CHAPTERS,
+  NAV_CHAPTERS,
+  scrollToAnchor,
+} from "@/lib/scrollContinuum";
 
 export function HeaderNav() {
-  const [onLight, setOnLight] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [activeId, setActiveId] = useState<string>(CHAPTERS[0].id);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     let rafId = 0;
 
-    const evaluateSurface = () => {
+    const evaluateScroll = () => {
       rafId = 0;
       const y = window.scrollY;
-      setScrolled(y > 32);
+      const isScrolled = y > 24;
+      setScrolled((prev) => (prev === isScrolled ? prev : isScrolled));
 
-      const anatomyEl = document.getElementById("anatomy");
-      if (!anatomyEl) {
-        setOnLight(false);
-        return;
+      const probeY = window.innerHeight * 0.36;
+      let nextActive: string = CHAPTERS[0].id;
+
+      for (let i = 0; i < CHAPTERS.length; i++) {
+        const el = document.getElementById(CHAPTERS[i].id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= probeY) {
+          nextActive = CHAPTERS[i].id;
+        }
       }
 
-      const rect = anatomyEl.getBoundingClientRect();
-      const probeY = 36;
-      setOnLight(rect.top <= probeY && rect.bottom >= probeY);
+      setActiveId((prev) => (prev === nextActive ? prev : nextActive));
     };
 
     const scheduleEvaluate = () => {
       if (rafId !== 0) return;
-      rafId = window.requestAnimationFrame(evaluateSurface);
+      rafId = window.requestAnimationFrame(evaluateScroll);
     };
 
-    evaluateSurface();
+    evaluateScroll();
     window.addEventListener("scroll", scheduleEvaluate, { passive: true });
     window.addEventListener("resize", scheduleEvaluate, { passive: true });
 
@@ -63,74 +65,121 @@ export function HeaderNav() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [menuOpen]);
 
-  const headerClasses = onLight
-    ? "bg-concrete-light/88 text-ink-dark border-b border-concrete-mid backdrop-blur-md"
-    : scrolled
-      ? "bg-obsidian/80 text-ink-light border-b border-slate-line/70 backdrop-blur-md"
-      : "bg-transparent text-ink-light border-b border-transparent";
+  const handleNavClick = (
+    event: MouseEvent<HTMLAnchorElement>,
+    href: string,
+    closeDrawer = false,
+  ) => {
+    if (closeDrawer) {
+      setMenuOpen(false);
+    }
+    if (scrollToAnchor(href)) {
+      event.preventDefault();
+      if (window.location.hash !== href) {
+        window.history.pushState(null, "", href);
+      }
+    }
+  };
 
-  const linkMutedClasses = onLight
-    ? "text-ink-dark-muted hover:text-ink-dark"
-    : "text-ink-light-muted hover:text-ink-light";
+  const activeChapter =
+    CHAPTERS.find((chapter) => chapter.id === activeId) ?? CHAPTERS[0];
 
-  const drawerClasses = onLight
-    ? "bg-concrete-light/96 text-ink-dark border-b border-concrete-mid backdrop-blur-lg"
-    : "bg-obsidian/95 text-ink-light border-b border-slate-line backdrop-blur-lg";
+  const headerClasses = scrolled
+    ? "surface-smoked-glass text-ink-light"
+    : "bg-gradient-to-b from-obsidian/72 via-obsidian/28 to-transparent text-ink-light border-b border-transparent";
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-40 transition-colors duration-300 ${headerClasses}`}
+      className={`fixed top-0 inset-x-0 z-40 transition-[background-color,border-color,box-shadow,backdrop-filter] duration-500 ease-out ${headerClasses}`}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <a
-          href="#timelapse"
-          className="inline-flex shrink-0 items-center gap-2.5 rounded-sm font-display text-2xl font-bold uppercase tracking-[0.05em]"
-          aria-label="8PEAKS Industrial Facilities Construction home"
-        >
-          <svg
-            width="24"
-            height="18"
-            viewBox="0 0 24 18"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
+        <div className="flex shrink-0 items-center gap-4">
+          <a
+            href="#timelapse"
+            onClick={(e) => handleNavClick(e, "#timelapse", menuOpen)}
+            className="inline-flex shrink-0 items-center gap-2.5 rounded-sm font-display text-2xl font-bold uppercase tracking-[0.05em] text-ink-light"
+            aria-label="8PEAKS Industrial Facilities Construction home"
           >
-            <path
-              d="M1 16L7.5 4L12.5 12L17 2L23 16"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="square"
-              strokeLinejoin="miter"
-            />
-            <path
-              d="M1 16H23"
-              stroke="var(--safety)"
-              strokeWidth="2"
-              strokeLinecap="square"
-            />
-          </svg>
-          <span>8PEAKS</span>
-        </a>
+            <svg
+              width="24"
+              height="18"
+              viewBox="0 0 24 18"
+              fill="none"
+              aria-hidden="true"
+              className="shrink-0"
+            >
+              <path
+                d="M1 16L7.5 4L12.5 12L17 2L23 16"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="square"
+                strokeLinejoin="miter"
+              />
+              <path
+                d="M1 16H23"
+                stroke="var(--safety)"
+                strokeWidth="2"
+                strokeLinecap="square"
+              />
+            </svg>
+            <span>8PEAKS</span>
+          </a>
+
+          {/* Subtle continuous active-chapter datum indicator */}
+          <div
+            aria-hidden="true"
+            className={`hidden xl:flex items-center gap-2.5 border-l border-ink-light/12 pl-4 font-mono text-[10px] uppercase tracking-[0.18em] transition-opacity duration-500 ${
+              scrolled ? "opacity-100" : "opacity-65"
+            }`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-safety shadow-[0_0_8px_rgba(255,107,43,0.7)]" />
+            <span className="tabular-nums text-amber">{activeChapter.index}</span>
+            <span className="text-ink-light-muted">{activeChapter.label}</span>
+          </div>
+        </div>
 
         <nav
           aria-label="Primary navigation"
           className="hidden lg:flex items-center gap-6 xl:gap-8"
         >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className={`whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.14em] transition-colors duration-200 ${linkMutedClasses}`}
-            >
-              {link.label}
-            </a>
-          ))}
+          {NAV_CHAPTERS.map((link) => {
+            const isActive = activeId === link.id;
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                aria-current={isActive ? "location" : undefined}
+                onClick={(e) => handleNavClick(e, link.href)}
+                className={`group relative py-1 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.14em] transition-colors duration-300 ${
+                  isActive
+                    ? "text-ink-light"
+                    : "text-ink-light-muted hover:text-ink-light"
+                }`}
+              >
+                <span>{link.label}</span>
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -bottom-0.5 inset-x-0 h-[1.5px] origin-left bg-gradient-to-r from-amber via-safety to-safety transition-all duration-300 ${
+                    isActive
+                      ? "scale-x-100 opacity-100"
+                      : "scale-x-0 opacity-0 group-hover:scale-x-50 group-hover:opacity-45"
+                  }`}
+                />
+              </a>
+            );
+          })}
         </nav>
 
         <div className="flex shrink-0 items-center gap-3">
           <a
             href="#contact"
-            className="hidden sm:inline-flex items-center justify-center whitespace-nowrap rounded-full bg-amber px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-colors duration-200 hover:bg-amber-hover"
+            onClick={(e) => handleNavClick(e, "#contact", menuOpen)}
+            aria-current={activeId === "contact" ? "location" : undefined}
+            className={`hidden sm:inline-flex items-center justify-center whitespace-nowrap rounded-full px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-all duration-300 ${
+              activeId === "contact"
+                ? "bg-amber-hover ring-1 ring-safety/70 shadow-[0_0_20px_-4px_rgba(255,107,43,0.55)]"
+                : "bg-amber hover:bg-amber-hover"
+            }`}
           >
             Request Site Quote
           </a>
@@ -141,11 +190,7 @@ export function HeaderNav() {
             aria-expanded={menuOpen}
             aria-controls="mobile-nav-drawer"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-sm border transition-colors lg:hidden ${
-              onLight
-                ? "border-concrete-mid text-ink-dark hover:bg-concrete-mid/40"
-                : "border-slate-line text-ink-light hover:bg-slate-surface"
-            }`}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-ink-light/14 bg-obsidian/45 text-ink-light backdrop-blur-md transition-colors hover:border-ink-light/30 hover:bg-slate-surface/80 lg:hidden"
           >
             <svg
               width="18"
@@ -174,32 +219,55 @@ export function HeaderNav() {
         </div>
       </div>
 
+      {/* Razor-thin continuous GPU-driven scroll-progress hairline */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-ink-light/[0.06]"
+      >
+        <div className="continuum-hairline-progress h-full w-full bg-gradient-to-r from-amber/85 via-safety to-safety-hover shadow-[0_0_10px_rgba(255,107,43,0.55)]" />
+      </div>
+
       {menuOpen && (
         <div
           id="mobile-nav-drawer"
-          className={`lg:hidden ${drawerClasses}`}
+          className="lg:hidden border-b border-ink-light/10 bg-obsidian/94 text-ink-light backdrop-blur-xl"
         >
           <nav
             aria-label="Mobile navigation"
             className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-6"
           >
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMenuOpen(false)}
-                className={`border-b py-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors ${
-                  onLight
-                    ? "border-concrete-mid/70 text-ink-dark hover:text-ink-dark-muted"
-                    : "border-slate-line/70 text-ink-light hover:text-amber"
-                }`}
-              >
-                {link.label}
-              </a>
-            ))}
+            {NAV_CHAPTERS.map((link) => {
+              const isActive = activeId === link.id;
+              return (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  aria-current={isActive ? "location" : undefined}
+                  onClick={(e) => handleNavClick(e, link.href, true)}
+                  className={`flex items-center justify-between border-b border-ink-light/8 py-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors ${
+                    isActive
+                      ? "text-ink-light"
+                      : "text-ink-light-muted hover:text-amber"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-3">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full transition-opacity ${
+                        isActive ? "bg-safety opacity-100" : "bg-ink-light/25 opacity-40"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{link.label}</span>
+                  </span>
+                  <span className="tabular-nums text-[10px] text-ink-light-muted/70">
+                    {link.index}
+                  </span>
+                </a>
+              );
+            })}
             <a
               href="#contact"
-              onClick={() => setMenuOpen(false)}
+              onClick={(e) => handleNavClick(e, "#contact", true)}
               className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-amber px-4 py-3 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-colors hover:bg-amber-hover"
             >
               Request Site Quote

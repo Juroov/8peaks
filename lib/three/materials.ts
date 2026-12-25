@@ -241,19 +241,19 @@ export function createConcreteTextures(): {
       aCtx.restore();
     }
 
-    // Proud formwork lip & recessed horizontal seam
-    aCtx.fillStyle = "rgba(54, 52, 48, 0.42)";
-    aCtx.fillRect(0, y, size, 3);
-    aCtx.fillStyle = "rgba(236, 234, 228, 0.22)";
-    aCtx.fillRect(0, y + 3, size, 2);
+    // Proud formwork lip & recessed horizontal seam with richer cast depth
+    aCtx.fillStyle = "rgba(42, 40, 36, 0.56)";
+    aCtx.fillRect(0, y, size, 3.5);
+    aCtx.fillStyle = "rgba(240, 238, 232, 0.26)";
+    aCtx.fillRect(0, y + 3.5, size, 2.2);
 
-    bCtx.fillStyle = "rgba(18, 18, 18, 0.85)";
-    bCtx.fillRect(0, y, size, 3);
-    bCtx.fillStyle = "rgba(218, 218, 218, 0.52)";
-    bCtx.fillRect(0, y + 3, size, 2.5);
+    bCtx.fillStyle = "rgba(10, 10, 10, 0.94)";
+    bCtx.fillRect(0, y, size, 3.5);
+    bCtx.fillStyle = "rgba(232, 232, 232, 0.65)";
+    bCtx.fillRect(0, y + 3.5, size, 2.5);
 
-    rCtx.fillStyle = "rgba(244, 244, 244, 0.65)";
-    rCtx.fillRect(0, y, size, 3.5);
+    rCtx.fillStyle = "rgba(248, 248, 248, 0.72)";
+    rCtx.fillRect(0, y, size, 4);
 
     // Staggered vertical plank joint
     const jointX = Math.floor(
@@ -304,44 +304,51 @@ export function createConcreteTextures(): {
     rCtx.fill();
   }
 
-  // Fine mineral sand aggregate & air-void bugholes
-  for (let i = 0; i < 12000; i++) {
+  // Fine mineral sand aggregate, iron/basalt flecks & air-void bugholes
+  for (let i = 0; i < 16000; i++) {
     const px = rand() * size;
     const py = rand() * size;
     const roll = rand();
-    const s = roll > 0.965 ? 3 : roll > 0.86 ? 2 : 1.1;
-    const isPit = roll > 0.935;
+    const s = roll > 0.968 ? 3.2 : roll > 0.86 ? 2 : 1.05;
+    const isPit = roll > 0.928;
+    const isRustFleck = roll > 0.916 && roll <= 0.928;
     const isDark = rand() > 0.44;
 
     if (isPit) {
-      aCtx.fillStyle = `rgba(42, 40, 38, ${0.22 + rand() * 0.28})`;
+      aCtx.fillStyle = `rgba(34, 32, 30, ${0.26 + rand() * 0.34})`;
       aCtx.beginPath();
-      aCtx.arc(px, py, s * 0.62, 0, Math.PI * 2);
+      aCtx.arc(px, py, s * 0.64, 0, Math.PI * 2);
       aCtx.fill();
 
-      bCtx.fillStyle = `rgba(18, 18, 18, ${0.55 + rand() * 0.35})`;
+      bCtx.fillStyle = `rgba(10, 10, 10, ${0.65 + rand() * 0.32})`;
       bCtx.beginPath();
-      bCtx.arc(px, py, s * 0.68, 0, Math.PI * 2);
+      bCtx.arc(px, py, s * 0.72, 0, Math.PI * 2);
       bCtx.fill();
 
-      rCtx.fillStyle = "rgba(246, 246, 246, 0.6)";
+      rCtx.fillStyle = "rgba(250, 250, 250, 0.68)";
       rCtx.beginPath();
-      rCtx.arc(px, py, s * 0.72, 0, Math.PI * 2);
+      rCtx.arc(px, py, s * 0.74, 0, Math.PI * 2);
       rCtx.fill();
+    } else if (isRustFleck) {
+      // Subtle iron-oxide / laterite aggregate variation authentic to tropical pours
+      aCtx.fillStyle = `rgba(128, 86, 62, ${0.14 + rand() * 0.16})`;
+      aCtx.fillRect(px, py, s, s);
+      rCtx.fillStyle = "rgba(220, 220, 220, 0.2)";
+      rCtx.fillRect(px, py, s, s);
     } else {
       aCtx.fillStyle = isDark
-        ? `rgba(60, 58, 53, ${0.06 + rand() * 0.12})`
-        : `rgba(238, 236, 230, ${0.05 + rand() * 0.09})`;
+        ? `rgba(56, 54, 49, ${0.07 + rand() * 0.14})`
+        : `rgba(240, 238, 232, ${0.06 + rand() * 0.1})`;
       aCtx.fillRect(px, py, s, s);
 
       bCtx.fillStyle = isDark
-        ? `rgba(52, 52, 52, ${0.12 + rand() * 0.18})`
-        : `rgba(202, 202, 202, ${0.08 + rand() * 0.14})`;
+        ? `rgba(48, 48, 48, ${0.14 + rand() * 0.2})`
+        : `rgba(208, 208, 208, ${0.1 + rand() * 0.16})`;
       bCtx.fillRect(px, py, s, s);
 
       rCtx.fillStyle = isDark
-        ? `rgba(228, 228, 228, ${0.12 + rand() * 0.16})`
-        : `rgba(154, 154, 154, ${0.08 + rand() * 0.12})`;
+        ? `rgba(232, 232, 232, ${0.14 + rand() * 0.18})`
+        : `rgba(148, 148, 148, ${0.09 + rand() * 0.14})`;
       rCtx.fillRect(px, py, s, s);
     }
   }
@@ -350,12 +357,13 @@ export function createConcreteTextures(): {
   const tieCoords = [size * 0.25, size * 0.75];
   for (const tx of tieCoords) {
     for (const ty of tieCoords) {
-      // Subtle downward rust/moisture weep stain
-      const weep = aCtx.createLinearGradient(tx, ty, tx, ty + 46);
-      weep.addColorStop(0, "rgba(74, 68, 60, 0.22)");
+      // Subtle downward rust/moisture weep stain from recessed tie steel
+      const weep = aCtx.createLinearGradient(tx, ty, tx, ty + 54);
+      weep.addColorStop(0, "rgba(86, 62, 44, 0.28)");
+      weep.addColorStop(0.35, "rgba(78, 66, 54, 0.14)");
       weep.addColorStop(1, "rgba(74, 68, 60, 0)");
       aCtx.fillStyle = weep;
-      aCtx.fillRect(tx - 6, ty + 4, 12, 42);
+      aCtx.fillRect(tx - 6.5, ty + 4, 13, 50);
 
       // Albedo cone recess
       const holeGrad = aCtx.createRadialGradient(tx, ty, 2, tx, ty, 16);
@@ -392,7 +400,7 @@ export function createConcreteTextures(): {
   return {
     map: configureTexture(albedoCanvas, THREE.SRGBColorSpace, 8),
     bumpMap: configureTexture(bumpCanvas, THREE.NoColorSpace, 8),
-    normalMap: buildNormalMapFromHeightCanvas(bumpCanvas, 3.2, 8),
+    normalMap: buildNormalMapFromHeightCanvas(bumpCanvas, 3.85, 8),
     roughnessMap: configureTexture(roughCanvas, THREE.NoColorSpace, 8),
   };
 }
@@ -712,14 +720,14 @@ export function createBrushedSteelTextures(): {
   }
 
   // Fine anisotropic brushed streaks along U
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < 2200; i++) {
     const y = rand() * size;
     const x = rand() * size;
-    const len = 64 + rand() * 280;
-    const bright = rand() > 0.48;
-    const alpha = 0.08 + rand() * 0.14;
-    const hVal = bright ? 178 : 74;
-    const rVal = bright ? 74 : 152;
+    const len = 72 + rand() * 320;
+    const bright = rand() > 0.46;
+    const alpha = 0.09 + rand() * 0.16;
+    const hVal = bright ? 192 : 62;
+    const rVal = bright ? 62 : 162;
 
     hCtx.fillStyle = `rgba(${hVal}, ${hVal}, ${hVal}, ${alpha})`;
     hCtx.fillRect(x, y, len, 1);
@@ -730,9 +738,181 @@ export function createBrushedSteelTextures(): {
     if (x + len > size) rCtx.fillRect(0, y, x + len - size, 1);
   }
 
+  // Subtle cross-pass rolling mill oil variation for authentic galvanized steel
+  for (let i = 0; i < 28; i++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    const rad = 42 + rand() * 96;
+    const rGrad = rCtx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    rGrad.addColorStop(
+      0,
+      rand() > 0.5 ? "rgba(182, 182, 182, 0.16)" : "rgba(74, 74, 74, 0.16)",
+    );
+    rGrad.addColorStop(1, "rgba(110, 110, 110, 0)");
+    rCtx.fillStyle = rGrad;
+    rCtx.beginPath();
+    rCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+    rCtx.fill();
+  }
+
   return {
-    normalMap: buildNormalMapFromHeightCanvas(heightCanvas, 1.65, 8),
+    normalMap: buildNormalMapFromHeightCanvas(heightCanvas, 2.05, 8),
     roughnessMap: configureTexture(roughCanvas, THREE.NoColorSpace, 8),
+  };
+}
+
+/**
+ * 1024x512 monocrystalline half-cut Solar PV PBR texture set with dark-sapphire
+ * anti-reflective coating, diamond-chamfered cell corners, crisp silver multi-busbars,
+ * fine finger grid, anodized aluminum perimeter frame, and matching bump/roughness maps.
+ */
+export function createSolarPanelPbrTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const width = 1024;
+  const height = 512;
+  const rand = createSeededRandom(9055);
+
+  const albedoCanvas = makeCanvas(width, height);
+  const bumpCanvas = makeCanvas(width, height);
+  const roughCanvas = makeCanvas(width, height);
+
+  const ctx = albedoCanvas.getContext("2d")!;
+  const bCtx = bumpCanvas.getContext("2d")!;
+  const rCtx = roughCanvas.getContext("2d")!;
+
+  // White/silver backsheet peeking through inter-cell channels
+  ctx.fillStyle = "#c8d2de";
+  ctx.fillRect(0, 0, width, height);
+  bCtx.fillStyle = "#a8a8a8";
+  bCtx.fillRect(0, 0, width, height);
+  rCtx.fillStyle = "#262626";
+  rCtx.fillRect(0, 0, width, height);
+
+  const cols = 10;
+  const rows = 6;
+  const pad = 22;
+  const gap = 4;
+  const innerW = width - pad * 2;
+  const innerH = height - pad * 2;
+  const cellW = (innerW - gap * (cols - 1)) / cols;
+  const cellH = (innerH - gap * (rows - 1)) / rows;
+  const cham = 7;
+
+  const drawChamferCell = (
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) => {
+    c.beginPath();
+    c.moveTo(x + cham, y);
+    c.lineTo(x + w - cham, y);
+    c.lineTo(x + w, y + cham);
+    c.lineTo(x + w, y + h - cham);
+    c.lineTo(x + w - cham, y + h);
+    c.lineTo(x + cham, y + h);
+    c.lineTo(x, y + h - cham);
+    c.lineTo(x, y + cham);
+    c.closePath();
+  };
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = pad + c * (cellW + gap);
+      const y = pad + r * (cellH + gap);
+      const hueShift = Math.floor((rand() - 0.5) * 14);
+      const lumShift = Math.floor((rand() - 0.5) * 12);
+
+      // Rich anti-reflective dark-sapphire silicon crystal gradient
+      const g = ctx.createLinearGradient(x, y, x + cellW, y + cellH);
+      g.addColorStop(
+        0,
+        `rgb(${Math.max(4, 10 + hueShift)}, ${Math.max(14, 28 + lumShift)}, ${Math.max(38, 66 + lumShift)})`,
+      );
+      g.addColorStop(
+        0.52,
+        `rgb(${Math.max(4, 14 + hueShift)}, ${Math.max(16, 36 + lumShift)}, ${Math.max(48, 84 + lumShift)})`,
+      );
+      g.addColorStop(
+        1,
+        `rgb(${Math.max(3, 8 + hueShift)}, ${Math.max(12, 22 + lumShift)}, ${Math.max(32, 54 + lumShift)})`,
+      );
+
+      drawChamferCell(ctx, x, y, cellW, cellH);
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      // Slight crystalline roughness shift per wafer
+      const rVal = Math.round(28 + rand() * 14);
+      drawChamferCell(rCtx, x, y, cellW, cellH);
+      rCtx.fillStyle = `rgb(${rVal}, ${rVal}, ${rVal})`;
+      rCtx.fill();
+
+      drawChamferCell(bCtx, x, y, cellW, cellH);
+      bCtx.fillStyle = "#c4c4c4";
+      bCtx.fill();
+
+      // Fine horizontal collector fingers
+      ctx.strokeStyle = "rgba(182, 208, 238, 0.16)";
+      ctx.lineWidth = 0.8;
+      for (let fy = y + 6; fy < y + cellH - 4; fy += 5.5) {
+        ctx.beginPath();
+        ctx.moveTo(x + 2, fy);
+        ctx.lineTo(x + cellW - 2, fy);
+        ctx.stroke();
+      }
+
+      // 5 crisp metallic silver vertical busbars per wafer
+      for (let b = 0; b < 5; b++) {
+        const bx = x + cellW * (0.14 + b * 0.18);
+        ctx.fillStyle = "rgba(218, 228, 240, 0.72)";
+        ctx.fillRect(bx - 0.8, y, 1.6, cellH);
+
+        bCtx.fillStyle = "#efefef";
+        bCtx.fillRect(bx - 1, y, 2, cellH);
+
+        rCtx.fillStyle = "#4c4c4c";
+        rCtx.fillRect(bx - 1, y, 2, cellH);
+      }
+
+      // Subtle wafer edge bezel highlight
+      drawChamferCell(ctx, x, y, cellW, cellH);
+      ctx.strokeStyle = "rgba(148, 178, 214, 0.24)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  // Horizontal central half-cut busbar ribbon
+  ctx.fillStyle = "rgba(206, 218, 232, 0.82)";
+  ctx.fillRect(pad, height * 0.5 - 3, innerW, 6);
+  bCtx.fillStyle = "#f2f2f2";
+  bCtx.fillRect(pad, height * 0.5 - 3, innerW, 6);
+
+  // Anodized brushed aluminum outer perimeter frame
+  ctx.strokeStyle = "#b8c2ce";
+  ctx.lineWidth = 22;
+  ctx.strokeRect(11, 11, width - 22, height - 22);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(21, 21, width - 42, height - 42);
+
+  bCtx.strokeStyle = "#ffffff";
+  bCtx.lineWidth = 22;
+  bCtx.strokeRect(11, 11, width - 22, height - 22);
+
+  rCtx.strokeStyle = "#5a5a5a";
+  rCtx.lineWidth = 22;
+  rCtx.strokeRect(11, 11, width - 22, height - 22);
+
+  return {
+    map: configureTexture(albedoCanvas, THREE.SRGBColorSpace, 8, THREE.ClampToEdgeWrapping),
+    bumpMap: configureTexture(bumpCanvas, THREE.NoColorSpace, 4, THREE.ClampToEdgeWrapping),
+    roughnessMap: configureTexture(roughCanvas, THREE.NoColorSpace, 4, THREE.ClampToEdgeWrapping),
   };
 }
 
@@ -939,25 +1119,25 @@ export function createArchitecturalEnvMap(
       float up = max(h, 0.0);
 
       // Deep twilight blue-hour zenith fading into dusty warm horizon
-      vec3 zenith = vec3(0.06, 0.11, 0.24);
-      vec3 midSky = vec3(0.18, 0.26, 0.42);
-      vec3 horizon = vec3(0.95, 0.44, 0.22);
-      vec3 sky = mix(midSky, zenith, pow(up, 0.58));
+      vec3 zenith = vec3(0.05, 0.095, 0.22);
+      vec3 midSky = vec3(0.16, 0.24, 0.40);
+      vec3 horizon = vec3(1.02, 0.46, 0.21);
+      vec3 sky = mix(midSky, zenith, pow(up, 0.56));
       sky = mix(horizon, sky, smoothstep(-0.02, 0.34, h));
 
       // Golden-hour solar Mie lobe & crisp HDR disc highlight for AgX + Bloom
       vec3 sunDir = normalize(vec3(0.68, 0.18, -0.71));
       float sunDot = max(dot(d, sunDir), 0.0);
-      sky += vec3(4.2, 2.0, 0.85) * pow(sunDot, 9.0) * 0.72;
-      sky += vec3(9.4, 5.6, 2.9) * pow(sunDot, 72.0);
+      sky += vec3(4.6, 2.15, 0.88) * pow(sunDot, 8.5) * 0.78;
+      sky += vec3(10.5, 6.2, 3.2) * pow(sunDot, 76.0);
 
       // Opposite cool twilight fill softbox for balanced architectural rims
       vec3 coolDir = normalize(vec3(-0.62, 0.42, 0.66));
       float coolDot = max(dot(d, coolDir), 0.0);
-      sky += vec3(0.65, 0.96, 1.5) * pow(coolDot, 5.0) * 0.95;
+      sky += vec3(0.75, 1.12, 1.72) * pow(coolDot, 4.8) * 1.05;
 
-      // Ground hemisphere with subtle warm city bounce
-      vec3 ground = mix(vec3(0.09, 0.10, 0.13), vec3(0.32, 0.22, 0.15), smoothstep(-0.45, 0.0, h));
+      // Ground hemisphere with subtle warm city bounce fading into obsidian
+      vec3 ground = mix(vec3(0.06, 0.07, 0.10), vec3(0.30, 0.20, 0.14), smoothstep(-0.42, 0.0, h));
       vec3 col = h >= 0.0 ? sky : ground;
 
       gl_FragColor = vec4(col, 1.0);
@@ -970,33 +1150,38 @@ export function createArchitecturalEnvMap(
       vec3 d = normalize(vDir);
       float h = clamp(d.y, -1.0, 1.0);
 
-      // Warm-neutral seamless architectural gallery dome
-      vec3 ground = vec3(0.56, 0.54, 0.50);
-      vec3 horizon = vec3(0.88, 0.86, 0.82);
-      vec3 zenith = vec3(0.76, 0.79, 0.84);
+      // Dramatic dark-basalt architectural museum dome for maquette contrast
+      vec3 ground = vec3(0.035, 0.04, 0.052);
+      vec3 horizon = vec3(0.075, 0.088, 0.112);
+      vec3 zenith = vec3(0.045, 0.058, 0.088);
       vec3 col = h >= 0.0
         ? mix(horizon, zenith, pow(h, 0.65))
-        : mix(horizon, ground, smoothstep(0.0, -0.55, h));
+        : mix(horizon, ground, 1.0 - smoothstep(-0.5, 0.0, h));
 
-      // Overhead crisp HDR rectangular skylight softbox (peaks > 4.5 for AgX glints)
-      vec3 boxTop = abs(d / max(d.y, 0.15));
-      float topMask = step(0.0, d.y) * smoothstep(0.95, 0.68, max(boxTop.x, boxTop.z));
-      col += vec3(5.2, 5.05, 4.8) * topMask;
+      // Overhead crisp HDR rectangular museum track softbox (peaks > 6 for AgX glints)
+      vec3 boxTop = abs(d / max(d.y, 0.14));
+      float topMask = step(0.0, d.y) * (1.0 - smoothstep(0.62, 0.92, max(boxTop.x, boxTop.z)));
+      col += vec3(6.2, 5.75, 5.1) * topMask * 0.85;
 
-      // Warm gallery key softbox card
-      vec3 keyDir = normalize(vec3(0.72, 0.42, 0.55));
+      // Warm architectural tungsten key softbox strip
+      vec3 keyDir = normalize(vec3(0.72, 0.44, 0.54));
       float keyDot = max(dot(d, keyDir), 0.0);
-      col += vec3(3.6, 3.3, 2.9) * smoothstep(0.78, 0.93, keyDot);
+      col += vec3(5.6, 4.65, 3.65) * smoothstep(0.8, 0.94, keyDot);
 
-      // Cool architectural daylight fill strip
-      vec3 fillDir = normalize(vec3(-0.78, 0.36, -0.50));
+      // Cool steel daylight rim strip for crisp sapphire PV & glass ribbons
+      vec3 fillDir = normalize(vec3(-0.78, 0.34, -0.52));
       float fillDot = max(dot(d, fillDir), 0.0);
-      col += vec3(1.85, 2.1, 2.45) * smoothstep(0.72, 0.92, fillDot);
+      col += vec3(2.15, 2.75, 3.65) * smoothstep(0.74, 0.93, fillDot);
 
-      // Subtle warm amber/copper bounce rim for metallic edge separation
-      vec3 rimDir = normalize(vec3(-0.52, 0.14, 0.84));
+      // Secondary lower cool glass reflection kicker on front-left quadrant
+      vec3 sideDir = normalize(vec3(-0.66, 0.18, 0.72));
+      float sideDot = max(dot(d, sideDir), 0.0);
+      col += vec3(1.15, 1.48, 2.0) * pow(sideDot, 10.0) * 0.9;
+
+      // Subtle warm amber/copper bounce rim for rebar & anodized edge separation
+      vec3 rimDir = normalize(vec3(0.46, -0.06, -0.88));
       float rimDot = max(dot(d, rimDir), 0.0);
-      col += vec3(1.05, 0.56, 0.34) * pow(rimDot, 12.0) * 0.75;
+      col += vec3(1.55, 0.78, 0.42) * pow(rimDot, 12.0) * 0.72;
 
       gl_FragColor = vec4(col, 1.0);
     }
