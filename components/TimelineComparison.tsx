@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import { ScrollReveal } from "./ScrollReveal";
 
 interface ProjectMetric {
   label: string;
@@ -585,10 +586,131 @@ function ProjectSvgScene({
 
 export function TimelineComparison() {
   const uid = useId().replace(/:/g, "");
+  const tabListRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabOverlayRef = useRef<HTMLDivElement | null>(null);
+  const lensFrameRef = useRef<HTMLDivElement | null>(null);
+  const beforeClipRef = useRef<HTMLDivElement | null>(null);
+  const dividerRef = useRef<HTMLDivElement | null>(null);
+  const puckRef = useRef<HTMLDivElement | null>(null);
+  const splitReadoutRef = useRef<HTMLSpanElement | null>(null);
+  const activePointerRef = useRef<number | null>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const splitRef = useRef<number>(48);
   const [activeId, setActiveId] = useState<ProjectSpec["id"]>("pccp");
   const [split, setSplit] = useState<number>(48);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  // Sync duplicate-layer clip-path indicator for 3-project switcher
+  useEffect(() => {
+    const syncClip = () => {
+      const overlay = tabOverlayRef.current;
+      const list = tabListRef.current;
+      const activeIdx = PROJECTS.findIndex((p) => p.id === activeId);
+      const btn = tabRefs.current[activeIdx];
+      if (!overlay || !list || !btn) return;
+      const listW = list.offsetWidth;
+      if (listW <= 0) return;
+      const left = btn.offsetLeft;
+      const right = Math.max(0, listW - (left + btn.offsetWidth));
+      overlay.style.clipPath = `inset(0 ${right}px 0 ${left}px round 9999px)`;
+    };
+    syncClip();
+    window.addEventListener("resize", syncClip, { passive: true });
+    return () => window.removeEventListener("resize", syncClip);
+  }, [activeId]);
+
+  const applySplitToDom = useCallback((next: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(next)));
+    splitRef.current = clamped;
+    if (beforeClipRef.current) {
+      beforeClipRef.current.style.clipPath = `inset(0 ${100 - clamped}% 0 0)`;
+    }
+    if (dividerRef.current) {
+      const frameW = lensFrameRef.current?.clientWidth ?? 0;
+      if (frameW > 0) {
+        dividerRef.current.style.transform = `translate3d(${((clamped / 100) * frameW).toFixed(1)}px, 0, 0)`;
+      }
+      dividerRef.current.style.left = "0px";
+    }
+    if (splitReadoutRef.current) {
+      splitReadoutRef.current.textContent = `${String(clamped).padStart(2, "0")} / ${String(100 - clamped).padStart(2, "0")}`;
+    }
+  }, []);
+
+  useEffect(() => {
+    applySplitToDom(split);
+    const onResize = () => applySplitToDom(splitRef.current);
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
+  }, [split, applySplitToDom]);
+
+  const handleLensPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      // Ignore secondary buttons and extra touch points mid-drag
+      if (e.button !== 0 || activePointerRef.current !== null) return;
+      activePointerRef.current = e.pointerId;
+      dragStartRef.current = { x: e.clientX, y: e.clientY };
+      if (e.pointerType !== "touch") {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (rect.width > 0) {
+          applySplitToDom(((e.clientX - rect.left) / rect.width) * 100);
+        }
+        if (puckRef.current) {
+          puckRef.current.style.transform = "translate(-50%, -50%) scale(1.06)";
+        }
+      }
+    },
+    [applySplitToDom],
+  );
+
+  const handleLensPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (activePointerRef.current !== e.pointerId) return;
+      const frame = e.currentTarget;
+      if (e.pointerType === "touch" && dragStartRef.current) {
+        const dx = Math.abs(e.clientX - dragStartRef.current.x);
+        const dy = Math.abs(e.clientY - dragStartRef.current.y);
+        if (!frame.hasPointerCapture(e.pointerId)) {
+          if (dy > dx && dy > 6) {
+            activePointerRef.current = null;
+            dragStartRef.current = null;
+            return;
+          }
+          if (dx > 6) {
+            frame.setPointerCapture(e.pointerId);
+            if (puckRef.current) {
+              puckRef.current.style.transform = "translate(-50%, -50%) scale(1.06)";
+            }
+          } else {
+            return;
+          }
+        }
+      }
+      const rect = frame.getBoundingClientRect();
+      if (rect.width > 0) {
+        applySplitToDom(((e.clientX - rect.left) / rect.width) * 100);
+      }
+    },
+    [applySplitToDom],
+  );
+
+  const handleLensPointerEnd = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (activePointerRef.current !== e.pointerId) return;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+      activePointerRef.current = null;
+      dragStartRef.current = null;
+      if (puckRef.current) {
+        puckRef.current.style.transform = "translate(-50%, -50%) scale(1)";
+      }
+      setSplit(splitRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const urls = PROJECTS.flatMap((p) => [p.beforePhoto, p.afterPhoto]);
@@ -635,78 +757,84 @@ export function TimelineComparison() {
       aria-labelledby="timeline-heading"
       className="relative bg-transparent text-ink-light py-28 md:py-40 overflow-x-clip"
     >
-      {/* Soft ambient architectural glow behind optical comparison viewport */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[56%] h-[680px] w-[1120px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,107,43,0.075)_0%,rgba(232,201,136,0.04)_36%,rgba(12,14,18,0)_72%)] blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-0 top-16 h-[420px] w-[520px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,74,98,0.16)_0%,rgba(12,14,18,0)_70%)] blur-2xl"
-      />
-
       <div className="relative mx-auto max-w-7xl px-6 md:px-10">
         {/* Header Row */}
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-14 md:mb-16">
+        <ScrollReveal className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-14 md:mb-16">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety mb-5">
+            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety mb-5 text-over-scene">
               <span className="inline-block h-px w-7 bg-safety/80" aria-hidden="true" />
               Field Progression · Stage Comparison
             </p>
             <h2
               id="timeline-heading"
-              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.6rem,6vw,5.2rem)] text-ink-light"
+              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.6rem,6vw,5.2rem)] text-ink-light text-over-scene"
             >
               Field execution, ground to commissioning
             </h2>
-            <p className="mt-5 text-base md:text-lg text-ink-light-muted leading-[1.6] max-w-[58ch]">
+            <p className="mt-5 text-base md:text-lg text-ink-light/85 leading-[1.6] max-w-[58ch] text-over-scene">
               Drag across the optical frame or use arrow keys to compare active
               site preparation against completed Philippine civil, building, and
               solar PV works.
             </p>
           </div>
 
-          {/* 3-Project Switcher */}
-          <div
-            role="tablist"
-            aria-label="Select 8PEAKS project comparison"
-            onKeyDown={handleProjectKeyDown}
-            className="flex flex-wrap gap-1.5 p-1 rounded-full bg-white/[0.03] ring-1 ring-white/[0.07] backdrop-blur-sm self-start lg:self-end"
-          >
-            {PROJECTS.map((project, index) => {
-              const isSelected = project.id === activeId;
-              return (
-                <button
-                  key={project.id}
-                  ref={(el) => {
-                    tabRefs.current[index] = el;
-                  }}
-                  id={`tab-${project.id}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={isSelected}
-                  aria-controls={`panel-${project.id}`}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => setActiveId(project.id)}
-                  className={`px-4 py-2 rounded-full text-[11px] font-mono uppercase tracking-[0.11em] transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
-                    isSelected
-                      ? "bg-safety text-ink-dark font-semibold shadow-[0_6px_24px_-6px_rgba(255,107,43,0.6)]"
-                      : "text-ink-light-muted hover:text-ink-light hover:bg-white/[0.05]"
-                  }`}
-                >
-                  {project.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          {/* 3-Project Switcher with duplicate-layer clip-path indicator */}
+          <div className="surface-glass-panel relative inline-flex self-start lg:self-end p-1 rounded-full">
+            <div
+              ref={tabListRef}
+              role="tablist"
+              aria-label="Select 8PEAKS project comparison"
+              onKeyDown={handleProjectKeyDown}
+              className="relative flex flex-wrap gap-1"
+            >
+              {PROJECTS.map((project, index) => {
+                const isSelected = project.id === activeId;
+                return (
+                  <button
+                    key={project.id}
+                    ref={(el) => {
+                      tabRefs.current[index] = el;
+                    }}
+                    id={`tab-${project.id}`}
+                    role="tab"
+                    type="button"
+                    aria-selected={isSelected}
+                    aria-controls={`panel-${project.id}`}
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={() => setActiveId(project.id)}
+                    className="pressable relative z-10 px-4 py-2 rounded-full text-[11px] font-mono uppercase tracking-[0.11em] transition-[color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer text-ink-light-muted hover:text-ink-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                  >
+                    {project.name}
+                  </button>
+                );
+              })}
 
-        {/* Tactile Optical Comparison Viewport */}
+              <div
+                ref={tabOverlayRef}
+                aria-hidden="true"
+                className="emil-clip-tabs-overlay pointer-events-none absolute inset-0 z-20 flex flex-wrap gap-1 rounded-full bg-safety shadow-[0_6px_24px_-6px_rgba(255,107,43,0.6)]"
+                style={{ clipPath: "inset(0 100% 0 0 round 9999px)" }}
+              >
+                {PROJECTS.map((project) => (
+                  <span
+                    key={project.id}
+                    className="px-4 py-2 rounded-full text-[11px] font-mono font-semibold uppercase tracking-[0.11em] text-ink-dark"
+                  >
+                    {project.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </ScrollReveal>
+
+        {/* Tactile Optical Comparison Viewport inside translucent smoked glass */}
+        <ScrollReveal delayMs={80}>
         <div
           id={`panel-${activeProject.id}`}
           role="tabpanel"
           aria-labelledby={`tab-${activeProject.id}`}
-          className="relative"
+          className="surface-glass-panel relative rounded-[6px] p-4 sm:p-6 md:p-7"
         >
           {/* Floating Telemetry Bar above the lens */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 px-1 text-[11px] font-mono uppercase tracking-[0.15em] text-ink-light-muted">
@@ -726,7 +854,14 @@ export function TimelineComparison() {
           </div>
 
           {/* Interactive Split-Screen Architectural Lens */}
-          <div className="relative aspect-[16/10] md:aspect-[16/9] w-full overflow-hidden rounded-[4px] select-none bg-[#090b0f] shadow-[0_42px_110px_-30px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.12)] ring-1 ring-white/[0.09] touch-pan-y">
+          <div
+            ref={lensFrameRef}
+            onPointerDown={handleLensPointerDown}
+            onPointerMove={handleLensPointerMove}
+            onPointerUp={handleLensPointerEnd}
+            onPointerCancel={handleLensPointerEnd}
+            className="relative aspect-[16/10] md:aspect-[16/9] w-full overflow-hidden rounded-[4px] select-none bg-[#090b0f] shadow-[0_42px_110px_-30px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.12)] ring-1 ring-white/[0.09] touch-pan-y cursor-ew-resize"
+          >
             {/* After Layer (Real Field Photo with SVG Fallback) */}
             <div className="absolute inset-0">
               {failedImages[`${activeProject.id}-after`] ? (
@@ -752,6 +887,7 @@ export function TimelineComparison() {
 
             {/* Before Layer (Real Field Photo with SVG Fallback, Hardware Clipped) */}
             <div
+              ref={beforeClipRef}
               className="absolute inset-0 will-change-[clip-path]"
               style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
             >
@@ -843,29 +979,34 @@ export function TimelineComparison() {
             {/* Bottom Coordinate Watermark */}
             <div className="pointer-events-none hidden sm:flex absolute bottom-6 left-6 right-6 justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-ink-light/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
               <span>{activeProject.regionTag}</span>
-              <span className="tabular-nums">
+              <span ref={splitReadoutRef} className="tabular-nums">
                 {String(split).padStart(2, "0")} / {String(100 - split).padStart(2, "0")}
               </span>
             </div>
 
-            {/* Accessible Native Range Input Overlay */}
+            {/* Accessible Native Range Input Overlay (keyboard & screen readers; pointer drag uses frame capture) */}
             <input
               type="range"
               min={0}
               max={100}
               step={1}
               value={split}
-              onChange={(e) => setSplit(Number(e.target.value))}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                applySplitToDom(v);
+                setSplit(v);
+              }}
               aria-label={`Compare site preparation and completed stage for ${activeProject.name}`}
               aria-valuetext={`${split}% site preparation view, ${100 - split}% completed structure`}
-              className="peer absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0 touch-pan-y"
+              className="peer pointer-events-none absolute inset-0 z-20 h-full w-full opacity-0"
             />
 
             {/* Precision Optical Divider Line & Brushed Metal/Glass Handle */}
             <div
+              ref={dividerRef}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 z-10 w-px -translate-x-1/2 bg-white/85 shadow-[0_0_12px_rgba(255,107,43,0.45),0_0_2px_rgba(0,0,0,0.9)]"
-              style={{ left: `${split}%` }}
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-px will-change-transform bg-white/85 shadow-[0_0_12px_rgba(255,107,43,0.45),0_0_2px_rgba(0,0,0,0.9)]"
+              style={{ transform: "translate3d(0px, 0, 0)" }}
             >
               {/* Soft optical depth band */}
               <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-5 bg-gradient-to-r from-black/25 via-transparent to-black/25" />
@@ -875,7 +1016,11 @@ export function TimelineComparison() {
               <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-3.5 w-[3px] bg-safety shadow-[0_0_10px_rgba(255,107,43,0.8)]" />
 
               {/* Brushed Metal / Glass Optical Puck */}
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-14 w-14 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_28%,rgba(255,255,255,0.28)_0%,rgba(28,33,42,0.86)_52%,rgba(10,12,16,0.96)_100%)] backdrop-blur-md ring-1 ring-white/35 shadow-[0_14px_38px_rgba(0,0,0,0.72),0_0_0_1px_rgba(255,107,43,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] transition-transform duration-200">
+              <div
+                ref={puckRef}
+                style={{ transform: "translate(-50%, -50%) scale(1)" }}
+                className="absolute top-1/2 left-1/2 flex h-14 w-14 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_28%,rgba(255,255,255,0.28)_0%,rgba(28,33,42,0.86)_52%,rgba(10,12,16,0.96)_100%)] backdrop-blur-md ring-1 ring-white/35 shadow-[0_14px_38px_rgba(0,0,0,0.72),0_0_0_1px_rgba(255,107,43,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] transition-transform duration-150 ease-[var(--ease-out)]"
+              >
                 <div className="flex h-10 w-10 items-center justify-center rounded-full ring-1 ring-inset ring-white/15 bg-black/25 text-ink-light">
                   <svg
                     width="20"
@@ -911,7 +1056,7 @@ export function TimelineComparison() {
               <button
                 type="button"
                 onClick={() => setSplit(100)}
-                className={`px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-[background-color,color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
                   split === 100
                     ? "bg-white/12 text-ink-light"
                     : "text-ink-light-muted hover:text-ink-light"
@@ -922,7 +1067,7 @@ export function TimelineComparison() {
               <button
                 type="button"
                 onClick={() => setSplit(50)}
-                className={`px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-[background-color,color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
                   split === 50
                     ? "bg-white/12 text-ink-light"
                     : "text-ink-light-muted hover:text-ink-light"
@@ -933,7 +1078,7 @@ export function TimelineComparison() {
               <button
                 type="button"
                 onClick={() => setSplit(0)}
-                className={`px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-[background-color,color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
                   split === 0
                     ? "bg-white/12 text-ink-light"
                     : "text-ink-light-muted hover:text-ink-light"
@@ -968,6 +1113,7 @@ export function TimelineComparison() {
             ))}
           </dl>
         </div>
+        </ScrollReveal>
       </div>
     </section>
   );

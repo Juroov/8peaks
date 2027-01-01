@@ -58,15 +58,12 @@ export function SmoothScrollProvider({ children }: SmoothScrollProviderProps) {
 
       if (pChanged) {
         lastWrittenP = progress;
-        root.style.setProperty("--scroll-p", progress.toFixed(4));
       }
       if (velChanged) {
         lastWrittenVel = smoothedVel;
-        root.style.setProperty("--scroll-vel", smoothedVel.toFixed(4));
       }
       if (yChanged) {
         lastWrittenY = scrollY;
-        root.style.setProperty("--scroll-y", `${scrollY.toFixed(1)}px`);
       }
 
       publishScrollFrame({

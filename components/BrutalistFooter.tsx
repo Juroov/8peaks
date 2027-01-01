@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { COMPANY, LEADERSHIP } from "@/lib/companyData";
+import { scrollToAnchor } from "@/lib/scrollContinuum";
 
 const WORDMARK = ["8", "P", "E", "A", "K", "S"] as const;
 
@@ -122,215 +123,177 @@ export function BrutalistFooter() {
     };
   }, []);
 
+  const handleLinkClick = (
+    event: MouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) => {
+    if (scrollToAnchor(href)) {
+      event.preventDefault();
+      if (window.location.hash !== href) {
+        window.history.pushState(null, "", href);
+      }
+    }
+  };
+
   return (
-    <footer
-      data-surface="safety"
-      className="relative overflow-hidden bg-transparent text-ink-dark"
-    >
-      {/* Seamless atmospheric ember-to-safety-orange horizon bleed (zero hard cliff cut) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none relative h-40 sm:h-52 lg:h-64 w-full"
-      >
-        {/* Continuous vertical dusk gradient */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(12,14,18,0) 0%, rgba(28,15,10,0.42) 22%, rgba(86,31,12,0.72) 44%, rgba(168,61,22,0.88) 64%, rgba(232,90,32,0.96) 82%, #ff6b2b 100%)",
-          }}
-        />
-        {/* Broad radial sodium-lamp warmth blooming from the horizon center */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse 95% 88% at 50% 108%, rgba(255,142,84,0.48) 0%, rgba(255,107,43,0.22) 48%, rgba(12,14,18,0) 82%)",
-          }}
-        />
-        {/* Subtle feathered top light mist so the seam dissolves organically */}
-        <div
-          className="absolute inset-x-0 bottom-0 h-px opacity-25"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent 0%, rgba(255,214,170,0.5) 50%, transparent 100%)",
-          }}
-        />
-      </div>
-
-      {/* Safety-Orange Field Monolith with tactile matte pigment depth */}
-      <div className="relative bg-safety">
-        {/* Subtle warm overhead glow & edge vignette for painted-steel realism */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse 110% 70% at 50% 0%, rgba(255,168,118,0.24) 0%, rgba(255,107,43,0) 58%), radial-gradient(ellipse 120% 80% at 50% 100%, rgba(120,34,6,0.14) 0%, rgba(255,107,43,0) 65%)",
-          }}
-        />
-        {/* Ultra-subtle fine industrial pigment grain */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.06] mix-blend-multiply"
-          style={{
-            backgroundImage:
-              "radial-gradient(rgba(18,20,24,0.55) 0.65px, transparent 0.65px)",
-            backgroundSize: "5px 5px",
-          }}
-        />
-
-        <div className="relative mx-auto max-w-7xl px-6 pb-12 pt-10 md:px-10 lg:pt-14">
-          <div className="flex flex-col justify-between gap-6 pb-10 lg:flex-row lg:items-end relative">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-ink-dark/35 via-ink-dark/20 to-transparent"
-            />
-            <div className="space-y-2.5">
-              <p className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-ink-dark">
-                {COMPANY.name}
-              </p>
-              <p className="max-w-[46ch] font-sans text-lg font-semibold leading-[1.35] text-ink-dark sm:text-xl">
-                Built for field execution — Civil Works, Building Construction
-                &amp; Solar PV across the Philippines.
-              </p>
-            </div>
-            <a
-              href="#contact"
-              className="inline-flex w-fit items-center gap-2 rounded-full border-2 border-ink-dark px-6 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-ink-dark transition-all duration-200 hover:bg-ink-dark hover:text-safety"
-            >
-              Request Site Quote
-              <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-
+    <footer className="relative overflow-hidden bg-gradient-to-t from-[#090b10]/90 via-[#0c0e12]/58 to-transparent backdrop-blur-[2px] text-ink-light">
+      <div className="relative mx-auto max-w-7xl px-6 pb-[calc(3rem+env(safe-area-inset-bottom,0px))] pt-20 md:px-10 lg:pt-28">
+        <div className="flex flex-col justify-between gap-6 pb-10 lg:flex-row lg:items-end relative">
           <div
-            ref={wordmarkRef}
-            aria-label="8PEAKS"
-            className="flex select-none items-center justify-between py-8 sm:py-10 lg:py-14"
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-amber/40 via-white/15 to-transparent"
+          />
+          <div className="space-y-2.5">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-amber text-over-scene">
+              {COMPANY.name}
+            </p>
+            <p className="max-w-[46ch] font-sans text-lg font-semibold leading-[1.35] text-ink-light sm:text-xl text-over-scene">
+              Built for field execution — Civil Works, Building Construction
+              &amp; Solar PV across the Philippines.
+            </p>
+          </div>
+          <a
+            href="#contact"
+            onClick={(e) => handleLinkClick(e, "#contact")}
+            className="pressable inline-flex w-fit items-center gap-2 rounded-full bg-amber px-6 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-ink-dark shadow-[0_10px_28px_-8px_rgba(232,201,136,0.45)] transition-[background-color,transform] duration-180 ease-[var(--ease-out)] hover:bg-amber-hover"
           >
-            {WORDMARK.map((char, index) => (
-              <span
-                key={`${char}-${index}`}
-                ref={(el) => {
-                  letterRefs.current[index] = el;
-                }}
-                className="inline-block origin-bottom font-display text-[clamp(4.75rem,23vw,20rem)] font-extrabold uppercase leading-[0.78] tracking-[-0.04em] text-ink-dark will-change-transform drop-shadow-[0_12px_20px_rgba(18,20,24,0.12)]"
-              >
-                {char}
-              </span>
-            ))}
-          </div>
+            Request Site Quote
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
 
-          <div className="relative grid grid-cols-1 gap-8 pt-9 sm:grid-cols-3">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-ink-dark/35 via-ink-dark/20 to-ink-dark/10"
-            />
-            <div>
-              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-dark">
-                Project Footprint · {COMPANY.country}
-              </h3>
-              <ul className="mt-3 space-y-2 font-sans text-sm font-medium text-ink-dark">
-                <li>
-                  Luzon{" "}
-                  <span className="font-mono text-xs font-normal">
-                    · Bulacan, Cavite, Isabela, Nueva Ecija
-                  </span>
-                </li>
-                <li>
-                  Mindanao{" "}
-                  <span className="font-mono text-xs font-normal">
-                    · Davao del Sur, Cotabato
-                  </span>
-                </li>
-                <li className="font-mono text-xs font-semibold tabular-nums">
-                  DTI BN {COMPANY.dtiNumber} · {COMPANY.dtiScope} Scope
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-dark">
-                Navigation
-              </h3>
-              <ul className="mt-3 space-y-2 font-sans text-sm font-semibold text-ink-dark">
-                <li>
-                  <a
-                    href="#timelapse"
-                    className="underline-offset-4 hover:underline"
-                  >
-                    Timelapse
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#anatomy"
-                    className="underline-offset-4 hover:underline"
-                  >
-                    Structural Anatomy
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#services"
-                    className="underline-offset-4 hover:underline"
-                  >
-                    Capabilities &amp; Portfolio
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#timeline"
-                    className="underline-offset-4 hover:underline"
-                  >
-                    Project Comparisons
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#craft"
-                    className="underline-offset-4 hover:underline"
-                  >
-                    Field Craft
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-dark">
-                Leadership &amp; Registration
-              </h3>
-              <ul className="mt-3 space-y-2 font-sans text-sm font-medium text-ink-dark">
-                {LEADERSHIP.map((member) => (
-                  <li key={member.initials}>
-                    {member.name}{" "}
-                    <span className="font-mono text-[11px] font-normal uppercase">
-                      · {member.role}
-                    </span>
-                  </li>
-                ))}
-                <li className="pt-1 font-mono text-[11px] font-semibold tabular-nums">
-                  Valid {COMPANY.dtiValidity}
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="relative mt-10 flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-xs font-semibold text-ink-dark">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-ink-dark/30 via-ink-dark/18 to-transparent"
-            />
-            <p>© 2026 {COMPANY.name}</p>
-            <a
-              href="#timelapse"
-              className="uppercase tracking-[0.14em] underline-offset-4 hover:underline"
+        <div
+          ref={wordmarkRef}
+          aria-label="8PEAKS"
+          className="flex select-none items-center justify-between py-8 sm:py-10 lg:py-14"
+        >
+          {WORDMARK.map((char, index) => (
+            <span
+              key={`${char}-${index}`}
+              ref={(el) => {
+                letterRefs.current[index] = el;
+              }}
+              className="inline-block origin-bottom font-display text-[clamp(4.75rem,23vw,20rem)] font-extrabold uppercase leading-[0.78] tracking-[-0.04em] text-safety will-change-transform drop-shadow-[0_10px_40px_rgba(255,107,43,0.28)]"
             >
-              Back to Top ↑
-            </a>
+              {char}
+            </span>
+          ))}
+        </div>
+
+        <div className="relative grid grid-cols-1 gap-8 pt-9 sm:grid-cols-3">
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/22 via-white/10 to-transparent"
+          />
+          <div>
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-amber">
+              Project Footprint · {COMPANY.country}
+            </h3>
+            <ul className="mt-3 space-y-2 font-sans text-sm font-medium text-ink-light">
+              <li>
+                Luzon{" "}
+                <span className="font-mono text-xs font-normal text-ink-light-muted">
+                  · Bulacan, Cavite, Isabela, Nueva Ecija
+                </span>
+              </li>
+              <li>
+                Mindanao{" "}
+                <span className="font-mono text-xs font-normal text-ink-light-muted">
+                  · Davao del Sur, Cotabato
+                </span>
+              </li>
+              <li className="font-mono text-xs font-semibold tabular-nums text-ink-light-muted">
+                DTI BN {COMPANY.dtiNumber} · {COMPANY.dtiScope} Scope
+              </li>
+            </ul>
           </div>
+
+          <div>
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-amber">
+              Navigation
+            </h3>
+            <ul className="mt-3 space-y-2 font-sans text-sm font-semibold text-ink-light">
+              <li>
+                <a
+                  href="#timelapse"
+                  onClick={(e) => handleLinkClick(e, "#timelapse")}
+                  className="text-ink-light/90 underline-offset-4 transition-colors hover:text-amber hover:underline"
+                >
+                  Timelapse
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#anatomy"
+                  onClick={(e) => handleLinkClick(e, "#anatomy")}
+                  className="text-ink-light/90 underline-offset-4 transition-colors hover:text-amber hover:underline"
+                >
+                  Structural Elevation
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#services"
+                  onClick={(e) => handleLinkClick(e, "#services")}
+                  className="text-ink-light/90 underline-offset-4 transition-colors hover:text-amber hover:underline"
+                >
+                  Capabilities &amp; Portfolio
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#timeline"
+                  onClick={(e) => handleLinkClick(e, "#timeline")}
+                  className="text-ink-light/90 underline-offset-4 transition-colors hover:text-amber hover:underline"
+                >
+                  Project Comparisons
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#craft"
+                  onClick={(e) => handleLinkClick(e, "#craft")}
+                  className="text-ink-light/90 underline-offset-4 transition-colors hover:text-amber hover:underline"
+                >
+                  Field Craft
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-amber">
+              Leadership &amp; Registration
+            </h3>
+            <ul className="mt-3 space-y-2 font-sans text-sm font-medium text-ink-light">
+              {LEADERSHIP.map((member) => (
+                <li key={member.initials}>
+                  {member.name}{" "}
+                  <span className="font-mono text-[11px] font-normal uppercase text-ink-light-muted">
+                    · {member.role}
+                  </span>
+                </li>
+              ))}
+              <li className="pt-1 font-mono text-[11px] font-medium tabular-nums text-ink-light-muted">
+                Valid {COMPANY.dtiValidity}
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="relative mt-10 flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-xs font-medium text-ink-light-muted">
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/18 via-white/8 to-transparent"
+          />
+          <p>© 2026 {COMPANY.name}</p>
+          <a
+            href="#timelapse"
+            onClick={(e) => handleLinkClick(e, "#timelapse")}
+            className="uppercase tracking-[0.14em] text-amber underline-offset-4 transition-colors hover:text-amber-hover hover:underline"
+          >
+            Back to Top ↑
+          </a>
         </div>
       </div>
     </footer>

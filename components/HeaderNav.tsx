@@ -1,16 +1,27 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   CHAPTERS,
   NAV_CHAPTERS,
   scrollToAnchor,
+  subscribeScrollFrame,
 } from "@/lib/scrollContinuum";
 
 export function HeaderNav() {
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [activeId, setActiveId] = useState<string>(CHAPTERS[0].id);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Direct GPU progress hairline update without inherited CSS variable recalcs
+  useEffect(() => {
+    return subscribeScrollFrame(({ progress }) => {
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+      }
+    });
+  }, []);
 
   useEffect(() => {
     let rafId = 0;
@@ -90,7 +101,7 @@ export function HeaderNav() {
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-40 transition-[background-color,border-color,box-shadow,backdrop-filter] duration-500 ease-out ${headerClasses}`}
+      className={`fixed top-0 inset-x-0 z-40 pt-[env(safe-area-inset-top)] transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-[var(--ease-out)] ${headerClasses}`}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <div className="flex shrink-0 items-center gap-4">
@@ -159,7 +170,7 @@ export function HeaderNav() {
                 <span>{link.label}</span>
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none absolute -bottom-0.5 inset-x-0 h-[1.5px] origin-left bg-gradient-to-r from-amber via-safety to-safety transition-all duration-300 ${
+                  className={`pointer-events-none absolute -bottom-0.5 inset-x-0 h-[1.5px] origin-left bg-gradient-to-r from-amber via-safety to-safety transition-[transform,opacity] duration-200 ease-[var(--ease-out)] ${
                     isActive
                       ? "scale-x-100 opacity-100"
                       : "scale-x-0 opacity-0 group-hover:scale-x-50 group-hover:opacity-45"
@@ -175,7 +186,7 @@ export function HeaderNav() {
             href="#contact"
             onClick={(e) => handleNavClick(e, "#contact", menuOpen)}
             aria-current={activeId === "contact" ? "location" : undefined}
-            className={`hidden sm:inline-flex items-center justify-center whitespace-nowrap rounded-full px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-all duration-300 ${
+            className={`pressable hidden sm:inline-flex items-center justify-center whitespace-nowrap rounded-full px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-[background-color,box-shadow,transform] duration-180 ease-[var(--ease-out)] ${
               activeId === "contact"
                 ? "bg-amber-hover ring-1 ring-safety/70 shadow-[0_0_20px_-4px_rgba(255,107,43,0.55)]"
                 : "bg-amber hover:bg-amber-hover"
@@ -190,7 +201,7 @@ export function HeaderNav() {
             aria-expanded={menuOpen}
             aria-controls="mobile-nav-drawer"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-ink-light/14 bg-obsidian/45 text-ink-light backdrop-blur-md transition-colors hover:border-ink-light/30 hover:bg-slate-surface/80 lg:hidden"
+            className="pressable inline-flex h-10 w-10 items-center justify-center rounded-sm border border-ink-light/14 bg-obsidian/45 text-ink-light backdrop-blur-md transition-[background-color,border-color,transform] duration-180 ease-[var(--ease-out)] hover:border-ink-light/30 hover:bg-slate-surface/80 lg:hidden"
           >
             <svg
               width="18"
@@ -224,57 +235,66 @@ export function HeaderNav() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-ink-light/[0.06]"
       >
-        <div className="continuum-hairline-progress h-full w-full bg-gradient-to-r from-amber/85 via-safety to-safety-hover shadow-[0_0_10px_rgba(255,107,43,0.55)]" />
+        <div
+          ref={progressBarRef}
+          style={{ transform: "scaleX(0)" }}
+          className="h-full w-full origin-left bg-gradient-to-r from-amber/85 via-safety to-safety-hover shadow-[0_0_10px_rgba(255,107,43,0.55)] will-change-transform"
+        />
       </div>
 
-      {menuOpen && (
-        <div
-          id="mobile-nav-drawer"
-          className="lg:hidden border-b border-ink-light/10 bg-obsidian/94 text-ink-light backdrop-blur-xl"
+      {/* Interruptible mobile nav drawer (stays mounted; clicks pass straight through when closed) */}
+      <div
+        id="mobile-nav-drawer"
+        aria-hidden={!menuOpen}
+        inert={!menuOpen}
+        className={`lg:hidden absolute top-full inset-x-0 origin-top border-b border-ink-light/10 bg-obsidian/94 text-ink-light backdrop-blur-xl transition-[transform,opacity] ease-[var(--ease-out)] ${
+          menuOpen
+            ? "duration-[220ms] opacity-100 translate-y-0 scale-100 pointer-events-auto"
+            : "duration-[160ms] opacity-0 -translate-y-1.5 scale-[0.985] pointer-events-none"
+        }`}
+      >
+        <nav
+          aria-label="Mobile navigation"
+          className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-6"
         >
-          <nav
-            aria-label="Mobile navigation"
-            className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-6"
+          {NAV_CHAPTERS.map((link) => {
+            const isActive = activeId === link.id;
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                aria-current={isActive ? "location" : undefined}
+                onClick={(e) => handleNavClick(e, link.href, true)}
+                className={`flex items-center justify-between border-b border-ink-light/8 py-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors ${
+                  isActive
+                    ? "text-ink-light"
+                    : "text-ink-light-muted hover:text-amber"
+                }`}
+              >
+                <span className="inline-flex items-center gap-3">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full transition-opacity ${
+                      isActive ? "bg-safety opacity-100" : "bg-ink-light/25 opacity-40"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{link.label}</span>
+                </span>
+                <span className="tabular-nums text-[10px] text-ink-light-muted/70">
+                  {link.index}
+                </span>
+              </a>
+            );
+          })}
+          <a
+            href="#contact"
+            onClick={(e) => handleNavClick(e, "#contact", true)}
+            className="pressable mt-4 inline-flex w-full items-center justify-center rounded-full bg-amber px-4 py-3 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-[background-color,transform] duration-180 ease-[var(--ease-out)] hover:bg-amber-hover"
           >
-            {NAV_CHAPTERS.map((link) => {
-              const isActive = activeId === link.id;
-              return (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  aria-current={isActive ? "location" : undefined}
-                  onClick={(e) => handleNavClick(e, link.href, true)}
-                  className={`flex items-center justify-between border-b border-ink-light/8 py-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors ${
-                    isActive
-                      ? "text-ink-light"
-                      : "text-ink-light-muted hover:text-amber"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-3">
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full transition-opacity ${
-                        isActive ? "bg-safety opacity-100" : "bg-ink-light/25 opacity-40"
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>{link.label}</span>
-                  </span>
-                  <span className="tabular-nums text-[10px] text-ink-light-muted/70">
-                    {link.index}
-                  </span>
-                </a>
-              );
-            })}
-            <a
-              href="#contact"
-              onClick={(e) => handleNavClick(e, "#contact", true)}
-              className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-amber px-4 py-3 font-sans text-xs font-semibold uppercase tracking-[0.08em] text-ink-dark transition-colors hover:bg-amber-hover"
-            >
-              Request Site Quote
-            </a>
-          </nav>
-        </div>
-      )}
+            Request Site Quote
+          </a>
+        </nav>
+      </div>
     </header>
   );
 }

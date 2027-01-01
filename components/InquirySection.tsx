@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { COMPANY, LEADERSHIP } from "@/lib/companyData";
+import { ScrollReveal } from "./ScrollReveal";
 
 const SCOPES = [
   "Civil & PCCP Works",
@@ -94,34 +95,24 @@ export function InquirySection() {
       aria-labelledby="contact-heading"
       className="relative bg-transparent px-6 py-28 text-ink-light md:px-10 lg:py-40 overflow-x-clip"
     >
-      {/* Atmospheric warm ember rise preparing the transition into the safety-orange monolith */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-16 left-1/3 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,66,80,0.14)_0%,rgba(12,14,18,0)_70%)] blur-2xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-[8%] top-[22%] h-[520px] w-[520px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,107,43,0.085)_0%,rgba(232,201,136,0.04)_42%,rgba(12,14,18,0)_72%)] blur-3xl"
-      />
-
       <div className="relative mx-auto grid max-w-7xl grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16 items-start">
         {/* Left Editorial Column */}
-        <div className="flex flex-col justify-between lg:col-span-5 lg:sticky lg:top-28">
+        <ScrollReveal className="flex flex-col justify-between lg:col-span-5 lg:sticky lg:top-28">
           <div>
-            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety">
+            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety text-over-scene">
               <span className="inline-block h-px w-7 bg-safety/80" aria-hidden="true" />
               Site Quote &amp; Mobilization
             </p>
             <h2
               id="contact-heading"
-              className="mt-5 font-display text-5xl font-bold uppercase leading-[0.88] tracking-[-0.02em] text-ink-light sm:text-6xl lg:text-[4.6rem]"
+              className="mt-5 font-display text-5xl font-bold uppercase leading-[0.88] tracking-[-0.02em] text-ink-light sm:text-6xl lg:text-[4.6rem] text-over-scene"
             >
               Bring 8PEAKS
               <span className="mt-1.5 block font-serif text-[0.84em] font-normal italic normal-case tracking-normal text-amber">
                 onto your site.
               </span>
             </h2>
-            <p className="mt-6 max-w-[46ch] text-base leading-[1.65] text-ink-light-muted">
+            <p className="mt-6 max-w-[46ch] text-base leading-[1.65] text-ink-light/85 text-over-scene">
               {COMPANY.deliveryFocus} Share your site location across Luzon,
               Visayas, or Mindanao for civil, building, or solar PV mobilization
               planning.
@@ -131,29 +122,29 @@ export function InquirySection() {
           <div className="mt-12 space-y-7 pt-8 relative">
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/16 via-white/7 to-transparent"
+              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/20 via-white/10 to-transparent"
             />
 
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-safety">
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-safety text-over-scene">
                 Registered Business
               </p>
-              <p className="mt-1.5 font-mono text-xs font-medium tabular-nums text-ink-light">
+              <p className="mt-1.5 font-mono text-xs font-medium tabular-nums text-ink-light text-over-scene">
                 DTI BN No. {COMPANY.dtiNumber} · {COMPANY.dtiScope} Scope
               </p>
-              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-light-muted">
+              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-light-muted text-over-scene">
                 Valid {COMPANY.dtiValidity}
               </p>
             </div>
 
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-light-muted">
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-light-muted text-over-scene">
                 Management Contacts
               </p>
               <ul className="mt-3 space-y-3 text-sm">
                 {LEADERSHIP.map((member, index) => (
                   <li key={member.initials} className="relative pb-3 last:pb-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-over-scene">
                       <span className="font-medium text-ink-light">
                         {member.name}
                       </span>
@@ -164,7 +155,7 @@ export function InquirySection() {
                     {index < LEADERSHIP.length - 1 && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent"
+                        className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-white/14 via-white/6 to-transparent"
                       />
                     )}
                   </li>
@@ -172,11 +163,11 @@ export function InquirySection() {
               </ul>
             </div>
           </div>
-        </div>
+        </ScrollReveal>
 
-        {/* Right Column: Tactile Smoked-Slate Architectural Brief Console */}
-        <div className="lg:col-span-7">
-          <div className="relative rounded-[4px] bg-[linear-gradient(165deg,rgba(26,31,40,0.84)_0%,rgba(16,19,25,0.9)_55%,rgba(12,14,19,0.92)_100%)] backdrop-blur-md p-7 sm:p-10 ring-1 ring-inset ring-white/[0.08] shadow-[0_44px_110px_-32px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.14)] overflow-hidden">
+        {/* Right Column: Tactile Smoked-Glass Architectural Brief Console */}
+        <ScrollReveal delayMs={80} className="lg:col-span-7">
+          <div className="surface-glass-panel relative rounded-[6px] p-7 sm:p-10 overflow-hidden">
             {/* Subtle warm overhead specular rim */}
             <div
               aria-hidden="true"
@@ -189,7 +180,7 @@ export function InquirySection() {
 
             <div className="relative">
               {submitted ? (
-                <div role="status" aria-live="polite" className="space-y-7">
+                <div key="brief-submitted" role="status" aria-live="polite" className="emil-swap-in space-y-7">
                   <div className="flex flex-wrap items-center justify-between gap-4 pb-6 relative">
                     <div
                       aria-hidden="true"
@@ -251,21 +242,21 @@ export function InquirySection() {
                     <button
                       type="button"
                       onClick={() => void handleCopySummary()}
-                      className="inline-flex items-center justify-center rounded-full bg-amber px-6 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-ink-dark shadow-[0_10px_28px_-10px_rgba(232,201,136,0.5)] transition-all duration-200 hover:bg-amber-hover hover:shadow-[0_12px_32px_-8px_rgba(232,201,136,0.65)] cursor-pointer"
+                      className="pressable inline-flex items-center justify-center rounded-full bg-amber px-6 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-ink-dark shadow-[0_10px_28px_-10px_rgba(232,201,136,0.5)] transition-[background-color,transform] duration-180 ease-[var(--ease-out)] hover:bg-amber-hover cursor-pointer"
                     >
                       {copied ? "Brief Summary Copied" : "Copy Brief Summary"}
                     </button>
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="font-mono text-xs uppercase tracking-[0.14em] text-ink-light-muted underline underline-offset-4 transition-colors hover:text-ink-light cursor-pointer"
+                      className="pressable font-mono text-xs uppercase tracking-[0.14em] text-ink-light-muted underline underline-offset-4 transition-[color,transform] duration-180 ease-[var(--ease-out)] hover:text-ink-light cursor-pointer"
                     >
                       Prepare Another Brief
                     </button>
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-7">
+                <form key="brief-form" onSubmit={handleSubmit} className="emil-swap-in space-y-7">
                   <fieldset>
                     <legend className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-light-muted">
                       Select Work Scope
@@ -279,7 +270,7 @@ export function InquirySection() {
                             type="button"
                             onClick={() => setSelectedScope(option)}
                             aria-pressed={active}
-                            className={`rounded-full px-4 py-2 font-sans text-xs font-semibold tracking-[0.02em] transition-all duration-200 cursor-pointer ${
+                            className={`pressable rounded-full px-4 py-2 font-sans text-xs font-semibold tracking-[0.02em] transition-[background-color,color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer ${
                               active
                                 ? "bg-safety text-ink-dark shadow-[0_6px_22px_-6px_rgba(255,107,43,0.65)] ring-1 ring-safety"
                                 : "bg-obsidian/70 text-ink-light/85 ring-1 ring-white/[0.1] hover:text-ink-light hover:ring-white/25 hover:bg-white/[0.04]"
@@ -307,8 +298,10 @@ export function InquirySection() {
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
+                        autoComplete="name"
+                        enterKeyHint="next"
                         placeholder="Juan Dela Cruz · Project Engineer"
-                        className="mt-2 w-full rounded-[3px] border border-white/[0.09] bg-[#090b0f]/85 px-4 py-3 text-sm text-ink-light placeholder:text-ink-light-muted/45 shadow-[inset_0_2px_7px_rgba(0,0,0,0.52)] transition-all duration-200 focus:border-safety/80 focus:shadow-[inset_0_2px_6px_rgba(0,0,0,0.45),0_0_0_3px_rgba(255,107,43,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                        className="mt-2 w-full rounded-[3px] border border-white/[0.11] bg-obsidian/75 px-4 py-3 text-base sm:text-sm text-ink-light placeholder:text-ink-light-muted/45 shadow-[inset_0_2px_7px_rgba(0,0,0,0.48)] transition-[border-color,background-color] duration-180 ease-[var(--ease-out)] focus:border-safety/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
                       />
                     </div>
                     <div>
@@ -325,8 +318,10 @@ export function InquirySection() {
                         required
                         value={contact}
                         onChange={(e) => setContact(e.target.value)}
+                        autoComplete="email"
+                        enterKeyHint="next"
                         placeholder="engr@company.ph or +63 9XX XXX XXXX"
-                        className="mt-2 w-full rounded-[3px] border border-white/[0.09] bg-[#090b0f]/85 px-4 py-3 text-sm text-ink-light placeholder:text-ink-light-muted/45 shadow-[inset_0_2px_7px_rgba(0,0,0,0.52)] transition-all duration-200 focus:border-safety/80 focus:shadow-[inset_0_2px_6px_rgba(0,0,0,0.45),0_0_0_3px_rgba(255,107,43,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                        className="mt-2 w-full rounded-[3px] border border-white/[0.11] bg-obsidian/75 px-4 py-3 text-base sm:text-sm text-ink-light placeholder:text-ink-light-muted/45 shadow-[inset_0_2px_7px_rgba(0,0,0,0.48)] transition-[border-color,background-color] duration-180 ease-[var(--ease-out)] focus:border-safety/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
                       />
                     </div>
                   </div>
@@ -344,8 +339,9 @@ export function InquirySection() {
                       type="text"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
+                      enterKeyHint="next"
                       placeholder="e.g. Plaridel, Bulacan / Gapan City, Nueva Ecija"
-                      className="mt-2 w-full rounded-[3px] border border-white/[0.09] bg-[#090b0f]/85 px-4 py-3 text-sm text-ink-light placeholder:text-ink-light-muted/45 shadow-[inset_0_2px_7px_rgba(0,0,0,0.52)] transition-all duration-200 focus:border-safety/80 focus:shadow-[inset_0_2px_6px_rgba(0,0,0,0.45),0_0_0_3px_rgba(255,107,43,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                      className="mt-2 w-full rounded-[3px] border border-white/[0.11] bg-obsidian/75 px-4 py-3 text-base sm:text-sm text-ink-light placeholder:text-ink-light-muted/45 shadow-[inset_0_2px_7px_rgba(0,0,0,0.48)] transition-[border-color,background-color] duration-180 ease-[var(--ease-out)] focus:border-safety/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
                     />
                   </div>
 
@@ -362,15 +358,16 @@ export function InquirySection() {
                       rows={3}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
+                      enterKeyHint="done"
                       placeholder="PCCP roadway length, building floor count, solar MWp/kWp target, HDPE trenching or grouting volume..."
-                      className="mt-2 w-full resize-none rounded-[3px] border border-white/[0.09] bg-[#090b0f]/85 px-4 py-3 text-sm text-ink-light placeholder:text-ink-light-muted/45 shadow-[inset_0_2px_7px_rgba(0,0,0,0.52)] transition-all duration-200 focus:border-safety/80 focus:shadow-[inset_0_2px_6px_rgba(0,0,0,0.45),0_0_0_3px_rgba(255,107,43,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                      className="mt-2 w-full resize-none rounded-[3px] border border-white/[0.11] bg-obsidian/75 px-4 py-3 text-base sm:text-sm text-ink-light placeholder:text-ink-light-muted/45 shadow-[inset_0_2px_7px_rgba(0,0,0,0.48)] transition-[border-color,background-color] duration-180 ease-[var(--ease-out)] focus:border-safety/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
                     />
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
                     <button
                       type="submit"
-                      className="inline-flex items-center justify-center rounded-full bg-amber px-7 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-dark shadow-[0_12px_32px_-10px_rgba(232,201,136,0.5)] transition-all duration-200 hover:bg-amber-hover hover:shadow-[0_14px_36px_-8px_rgba(232,201,136,0.68)] cursor-pointer"
+                      className="pressable inline-flex items-center justify-center rounded-full bg-amber px-7 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink-dark shadow-[0_12px_32px_-10px_rgba(232,201,136,0.5)] transition-[background-color,transform] duration-180 ease-[var(--ease-out)] hover:bg-amber-hover cursor-pointer"
                     >
                       Prepare Site Quote Brief
                     </button>
@@ -382,7 +379,7 @@ export function InquirySection() {
               )}
             </div>
           </div>
-        </div>
+        </ScrollReveal>
       </div>
     </section>
   );

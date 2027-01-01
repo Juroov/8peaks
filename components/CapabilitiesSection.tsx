@@ -9,6 +9,7 @@ import {
   SELECTED_PROJECTS,
   type ProjectCategory,
 } from "@/lib/companyData";
+import { ScrollReveal } from "./ScrollReveal";
 
 type FilterValue = "ALL" | ProjectCategory;
 
@@ -60,9 +61,30 @@ const ASYMMETRIC_SLOTS: readonly EditorialSlot[] = [
 
 export function CapabilitiesSection() {
   const [activeFilter, setActiveFilter] = useState<FilterValue>("ALL");
+  const filterListRef = useRef<HTMLDivElement | null>(null);
   const filterTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const filterOverlayRef = useRef<HTMLDivElement | null>(null);
   const plateRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const imgRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  // Duplicate-layer clip-path indicator synced directly to active button bounds
+  useEffect(() => {
+    const syncClip = () => {
+      const overlay = filterOverlayRef.current;
+      const list = filterListRef.current;
+      const activeIdx = FILTER_OPTIONS.findIndex((o) => o.value === activeFilter);
+      const btn = filterTabRefs.current[activeIdx];
+      if (!overlay || !list || !btn) return;
+      const listW = list.offsetWidth;
+      if (listW <= 0) return;
+      const left = btn.offsetLeft;
+      const right = Math.max(0, listW - (left + btn.offsetWidth));
+      overlay.style.clipPath = `inset(0 ${right}px 0 ${left}px round 9999px)`;
+    };
+    syncClip();
+    window.addEventListener("resize", syncClip, { passive: true });
+    return () => window.removeEventListener("resize", syncClip);
+  }, [activeFilter]);
 
   const counts = useMemo(() => {
     const map: Record<FilterValue, number> = {
@@ -200,88 +222,74 @@ export function CapabilitiesSection() {
       aria-labelledby="services-heading"
       className="relative bg-transparent text-ink-light py-28 md:py-40 overflow-x-clip"
     >
-      {/* Seamless atmospheric light pools — zero hard borders */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/4 h-[520px] w-[760px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(54,68,88,0.18)_0%,rgba(12,14,18,0)_72%)] blur-2xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-[38%] -right-32 h-[640px] w-[640px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(232,201,136,0.065)_0%,rgba(12,14,18,0)_70%)] blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-12 -left-28 h-[560px] w-[680px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,107,43,0.055)_0%,rgba(12,14,18,0)_72%)] blur-3xl"
-      />
-
       <div className="relative mx-auto max-w-7xl px-6 md:px-10">
         {/* Top Block: Open Architectural Core Disciplines (01–06) */}
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-16 md:mb-20">
+        <ScrollReveal className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-16 md:mb-20">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety mb-5">
+            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety mb-5 text-over-scene">
               <span className="inline-block h-px w-7 bg-safety/80" aria-hidden="true" />
               Core Disciplines · Field Execution
             </p>
             <h2
               id="services-heading"
-              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.7rem,6vw,5.4rem)] text-ink-light"
+              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.7rem,6vw,5.4rem)] text-ink-light text-over-scene"
             >
               Built for field
               <span className="block text-ink-light/90">execution</span>
             </h2>
-            <p className="mt-6 text-base md:text-lg text-ink-light-muted leading-[1.6] max-w-[58ch]">
+            <p className="mt-6 text-base md:text-lg text-ink-light/85 leading-[1.6] max-w-[58ch] text-over-scene">
               {COMPANY.deliveryFocus}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em] text-ink-light-muted self-start lg:self-end pb-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em] text-ink-light-muted self-start lg:self-end pb-1 text-over-scene">
             {COMPANY.sectors.map((sector, idx) => (
               <React.Fragment key={sector}>
-                <span className="text-ink-light/80">{sector}</span>
+                <span className="text-ink-light/85">{sector}</span>
                 {idx < COMPANY.sectors.length - 1 && (
                   <span className="h-1 w-1 rounded-full bg-amber/70" aria-hidden="true" />
                 )}
               </React.Fragment>
             ))}
           </div>
-        </div>
+        </ScrollReveal>
 
-        {/* Open Typographic Discipline Grid — no boxed wireframe cells */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10 lg:gap-x-14 gap-y-12 md:gap-y-16 mb-28 md:mb-40">
+        {/* Translucent Smoked-Glass Discipline Grid — live building glides visibly behind & between */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7 mb-28 md:mb-40">
           {CORE_SERVICES.map((service) => (
             <article
               key={service.number}
-              className="group relative isolate flex flex-col justify-between pt-7 pb-4"
+              className="surface-glass-panel group relative isolate flex flex-col justify-between rounded-[4px] p-6 md:p-7 transition-colors duration-300 hover:border-white/20"
             >
               {/* Soft directional mineral sheen on hover */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-x-4 -inset-y-2 -z-10 rounded-sm bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.045)_0%,rgba(255,107,43,0.03)_40%,rgba(12,14,18,0)_76%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                className="pointer-events-none absolute inset-0 -z-10 rounded-[4px] bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.06)_0%,rgba(255,107,43,0.04)_42%,transparent_76%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100"
               />
 
-              {/* Fading architectural top hairline */}
+              {/* Accent hairline (composite-only scaleX transform) */}
               <div
                 aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/25 via-slate-line/70 to-transparent"
+                className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/20 via-slate-line/60 to-transparent"
               >
-                <span className="block h-full w-0 bg-gradient-to-r from-safety via-amber/80 to-transparent transition-all duration-500 ease-out group-hover:w-full" />
+                <span className="block h-full w-full origin-left scale-x-0 bg-gradient-to-r from-safety via-amber/80 to-transparent transition-transform duration-300 ease-[var(--ease-out)] group-hover:scale-x-100" />
               </div>
 
               <div>
                 <div className="flex items-baseline justify-between gap-4 mb-5">
-                  <span className="font-mono text-sm font-medium tabular-nums tracking-[0.14em] text-amber/90 transition-colors duration-300 group-hover:text-safety">
+                  <span className="font-mono text-sm font-medium tabular-nums tracking-[0.14em] text-amber/95 transition-colors duration-200 group-hover:text-safety">
                     {service.number}
                   </span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-light-muted/80">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-light-muted/90">
                     {service.category}
                   </span>
                 </div>
 
-                <h3 className="font-display font-bold uppercase tracking-[-0.015em] text-[1.75rem] md:text-[2rem] leading-[1.02] text-ink-light transition-transform duration-300 motion-safe:group-hover:translate-x-0.5">
+                <h3 className="font-display font-bold uppercase tracking-[-0.015em] text-[1.75rem] md:text-[2rem] leading-[1.02] text-ink-light transition-transform duration-200 ease-[var(--ease-out)] motion-safe:group-hover:translate-x-0.5">
                   {service.title}
                 </h3>
 
-                <p className="mt-3.5 text-sm md:text-[0.95rem] text-ink-light-muted leading-[1.65] max-w-[38ch]">
+                <p className="mt-3.5 text-sm md:text-[0.95rem] text-ink-light/78 leading-[1.65] max-w-[38ch]">
                   {service.summary}
                 </p>
               </div>
@@ -292,7 +300,7 @@ export function CapabilitiesSection() {
         {/* Soft Breathing Separator */}
         <div
           aria-hidden="true"
-          className="h-px w-full bg-gradient-to-r from-transparent via-white/12 to-transparent mb-24 md:mb-32"
+          className="h-px w-full bg-gradient-to-r from-transparent via-white/15 to-transparent mb-24 md:mb-32"
         />
 
         {/* Middle Block: Selected 2025–2026 Philippine Project Monograph */}
@@ -301,53 +309,68 @@ export function CapabilitiesSection() {
           className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-14 md:mb-20"
         >
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-amber mb-4">
+            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-amber mb-4 text-over-scene">
               <span className="inline-block h-px w-7 bg-amber/75" aria-hidden="true" />
               2025 – 2026 Track Record · {COMPANY.country}
             </p>
-            <h3 className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.92] text-[clamp(2.1rem,4.8vw,3.9rem)] text-ink-light">
+            <h3 className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.92] text-[clamp(2.1rem,4.8vw,3.9rem)] text-ink-light text-over-scene">
               Selected Philippine projects
             </h3>
-            <p className="mt-4 text-sm md:text-base text-ink-light-muted leading-[1.6] max-w-[56ch]">
+            <p className="mt-4 text-sm md:text-base text-ink-light/85 leading-[1.6] max-w-[56ch] text-over-scene">
               Active and completed civil, building, and solar PV site deliveries
               documented across Luzon and Mindanao.
             </p>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Filter projects by sector"
-            onKeyDown={handleFilterKeyDown}
-            className="flex flex-wrap items-center gap-1.5 sm:gap-2 p-1 rounded-full bg-white/[0.03] ring-1 ring-white/[0.07] backdrop-blur-sm self-start lg:self-end"
-          >
-            {FILTER_OPTIONS.map((option, index) => {
-              const isSelected = activeFilter === option.value;
-              return (
-                <button
-                  key={option.value}
-                  ref={(el) => {
-                    filterTabRefs.current[index] = el;
-                  }}
-                  id={`project-filter-${option.value.toLowerCase().replace(/\s+/g, "-")}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={isSelected}
-                  aria-controls="project-portfolio-panel"
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => setActiveFilter(option.value)}
-                  className={`px-3.5 py-2 rounded-full font-mono text-[11px] uppercase tracking-[0.12em] transition-all duration-300 cursor-pointer tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
-                    isSelected
-                      ? "bg-safety text-ink-dark font-semibold shadow-[0_6px_22px_-6px_rgba(255,107,43,0.6)]"
-                      : "text-ink-light-muted hover:text-ink-light hover:bg-white/[0.05]"
-                  }`}
-                >
-                  {option.label}{" "}
-                  <span className={isSelected ? "opacity-75" : "opacity-55"}>
-                    {counts[option.value]}
+          <div className="surface-glass-panel relative inline-flex self-start lg:self-end p-1 rounded-full">
+            <div
+              ref={filterListRef}
+              role="tablist"
+              aria-label="Filter projects by sector"
+              onKeyDown={handleFilterKeyDown}
+              className="relative flex flex-wrap items-center gap-1"
+            >
+              {FILTER_OPTIONS.map((option, index) => {
+                const isSelected = activeFilter === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    ref={(el) => {
+                      filterTabRefs.current[index] = el;
+                    }}
+                    id={`project-filter-${option.value.toLowerCase().replace(/\s+/g, "-")}`}
+                    role="tab"
+                    type="button"
+                    aria-selected={isSelected}
+                    aria-controls="project-portfolio-panel"
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={() => setActiveFilter(option.value)}
+                    className="pressable relative z-10 px-3.5 py-2 rounded-full font-mono text-[11px] uppercase tracking-[0.12em] transition-[color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer tabular-nums text-ink-light-muted hover:text-ink-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                  >
+                    {option.label}{" "}
+                    <span className="opacity-60">{counts[option.value]}</span>
+                  </button>
+                );
+              })}
+
+              {/* Duplicate active-state strip clipped via GPU clip-path */}
+              <div
+                ref={filterOverlayRef}
+                aria-hidden="true"
+                className="emil-clip-tabs-overlay pointer-events-none absolute inset-0 z-20 flex flex-wrap items-center gap-1 rounded-full bg-safety shadow-[0_6px_22px_-6px_rgba(255,107,43,0.6)]"
+                style={{ clipPath: "inset(0 100% 0 0 round 9999px)" }}
+              >
+                {FILTER_OPTIONS.map((option) => (
+                  <span
+                    key={option.value}
+                    className="px-3.5 py-2 rounded-full font-mono text-[11px] font-semibold uppercase tracking-[0.12em] tabular-nums text-ink-dark"
+                  >
+                    {option.label}{" "}
+                    <span className="opacity-75">{counts[option.value]}</span>
                   </span>
-                </button>
-              );
-            })}
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -401,7 +424,7 @@ export function CapabilitiesSection() {
                       sizes={slot.sizes}
                       loading={isPriorityCard ? "eager" : "lazy"}
                       decoding={isPriorityCard ? "sync" : "async"}
-                      className="object-cover object-center contrast-[1.07] saturate-[0.88] brightness-[0.94] transition-all duration-700 ease-out group-hover:saturate-[1.02] group-hover:brightness-[1.02] motion-safe:group-hover:scale-[1.03]"
+                      className="object-cover object-center contrast-[1.07] saturate-[0.88] brightness-[0.94] transition-[filter,transform] duration-[450ms] ease-[var(--ease-out)] group-hover:saturate-[1.02] group-hover:brightness-[1.02] motion-safe:group-hover:scale-[1.03]"
                     />
                   </div>
 
@@ -448,28 +471,28 @@ export function CapabilitiesSection() {
                   </div>
                 </div>
 
-                {/* Open Editorial Caption */}
-                <div className="pt-6 md:pt-7 flex flex-col gap-3">
+                {/* Open Editorial Caption inside subtle smoked glass */}
+                <div className="surface-glass-panel mt-4 rounded-[4px] p-5 md:p-6 flex flex-col gap-2.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-light-muted">
                     <span>{project.location}</span>
-                    <span className="tabular-nums text-amber/85">{project.dateLabel}</span>
+                    <span className="tabular-nums text-amber/90">{project.dateLabel}</span>
                   </div>
 
                   <h4 className="font-display font-bold uppercase tracking-[-0.015em] text-2xl md:text-[1.85rem] leading-[1.04] text-ink-light transition-colors duration-300 group-hover:text-white">
                     {project.title}
                   </h4>
 
-                  <p className="text-sm md:text-[0.95rem] text-ink-light-muted leading-[1.62] max-w-[58ch]">
+                  <p className="text-sm md:text-[0.95rem] text-ink-light/80 leading-[1.62] max-w-[58ch]">
                     {project.scope}
                   </p>
 
                   {project.highlights.length > 0 && (
-                    <ul className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-light-muted/85">
+                    <ul className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-light-muted/90">
                       {project.highlights.map((item, i) => (
                         <React.Fragment key={item}>
                           <li>{item}</li>
                           {i < project.highlights.length - 1 && (
-                            <li aria-hidden="true" className="text-white/20">
+                            <li aria-hidden="true" className="text-white/25">
                               /
                             </li>
                           )}
@@ -484,13 +507,8 @@ export function CapabilitiesSection() {
         </div>
 
         {/* Understated Architectural Dossier Strip: DTI & Field Leadership */}
-        <div className="relative pt-12 md:pt-16">
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/14 to-transparent"
-          />
-
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between pb-10">
+        <div className="surface-glass-panel relative rounded-[4px] p-7 md:p-10">
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between pb-8">
             <div>
               <p className="inline-flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-safety mb-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-safety/90" aria-hidden="true" />
@@ -510,13 +528,13 @@ export function CapabilitiesSection() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10 pt-8 relative">
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/10 via-white/6 to-transparent"
+              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/14 via-white/8 to-transparent"
             />
             {LEADERSHIP.map((leader) => (
               <div key={leader.initials} className="flex items-center gap-4">
                 <div
                   aria-hidden="true"
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[2px] bg-gradient-to-br from-slate-surface/90 to-obsidian/80 ring-1 ring-amber/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] font-mono text-xs font-semibold tracking-[0.12em] text-amber"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[2px] bg-obsidian/55 ring-1 ring-amber/40 font-mono text-xs font-semibold tracking-[0.12em] text-amber"
                 >
                   {leader.initials}
                 </div>

@@ -19,10 +19,10 @@
   --ink-dark: #121418;          /* 17.5:1 on --concrete-light; 6.7:1 on --safety */
   --ink-dark-muted: #4e5561;    /* 7.0:1 on --concrete-light */
 
-  /* Continuous scroll telemetry driven via Lenis / rAF (zero React re-renders) */
-  --scroll-p: 0;
-  --scroll-vel: 0;
-  --scroll-y: 0px;
+  /* Custom motion curves (Emil Kowalski design-engineering tokens) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @theme inline {
@@ -53,6 +53,8 @@ html {
   color: var(--ink-light);
   scroll-behavior: auto;
   color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -63,6 +65,30 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scrollbar-color: var(--slate-line) var(--obsidian);
+}
+
+/* Mobile-native control ergonomics (never disable zoom or body selection) */
+button,
+a,
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"],
+[role="tab"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 /* Refined dark monolithic scrollbar chrome */
@@ -128,30 +154,168 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
-/* GPU-composited continuous progress filaments */
-.continuum-hairline-progress {
-  transform: scaleX(var(--scroll-p, 0));
-  transform-origin: left center;
-  will-change: transform;
+.surface-glass-panel {
+  background: rgba(12, 14, 18, 0.58);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(245, 246, 247, 0.1);
+  box-shadow:
+    0 24px 64px -28px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-.continuum-datum-fill {
-  transform: scaleY(var(--scroll-p, 0));
-  transform-origin: top center;
-  will-change: transform;
+.text-over-scene {
+  text-shadow: 0 2px 24px rgba(6, 8, 12, 0.72);
 }
 
-.continuum-datum-cursor {
-  top: calc(var(--scroll-p, 0) * 100%);
-  will-change: top;
+/* Tactile press feedback for all interactive buttons/controls */
+.pressable {
+  transition: transform 160ms var(--ease-out);
+}
+
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* Seamless duplicate-layer clip-path tab indicator */
+.emil-clip-tabs-overlay {
+  transition: clip-path 220ms var(--ease-out);
+  will-change: clip-path;
+}
+
+/* Subtle blur-masked swap for state/layer transitions */
+@keyframes emil-swap-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+.emil-swap-in {
+  animation: emil-swap-in 180ms var(--ease-out) both;
+}
+
+/* Choreographed hero entrance wave (never blocks interaction) */
+@keyframes emil-hero-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes emil-hero-lead {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes emil-hero-support-1 {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes emil-hero-support-2 {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.emil-hero-deco {
+  animation: emil-hero-fade 420ms var(--ease-out) 0ms both;
+}
+
+.emil-hero-lead {
+  animation: emil-hero-lead 560ms var(--ease-out) 0ms both;
+}
+
+.emil-hero-support-1 {
+  animation: emil-hero-support-1 480ms var(--ease-out) 70ms both;
+}
+
+.emil-hero-support-2 {
+  animation: emil-hero-support-2 440ms var(--ease-out) 120ms both;
+}
+
+/* Progressive-enhanced composite-only editorial scroll reveals */
+.scroll-reveal {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+html[data-motion-ready="true"] .scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0) scale(0.985);
+  transition:
+    opacity 520ms var(--ease-out),
+    transform 520ms var(--ease-out);
+  will-change: opacity, transform;
+}
+
+html[data-motion-ready="true"] .scroll-reveal[data-revealed="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Spatial 3D Vantage Hotspot Pin polish */
+@media (hover: hover) and (pointer: fine) {
+  .vantage-pin:hover {
+    border-color: var(--safety);
+    box-shadow: 0 10px 32px -6px rgba(255, 107, 43, 0.35);
+  }
 }
 
 .continuum-datum-rail {
-  opacity: var(--datum-intro-opacity, 0.3);
+  opacity: 0.42;
 }
 
-.continuum-datum-rail[data-over-footer="true"] {
-  opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .pressable {
+    transition: none;
+  }
+  .pressable:active {
+    transform: none;
+  }
+  .emil-clip-tabs-overlay {
+    transition-duration: 0ms;
+  }
+  html[data-motion-ready="true"] .scroll-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .emil-swap-in,
+  .emil-hero-deco,
+  .emil-hero-lead,
+  .emil-hero-support-1,
+  .emil-hero-support-2 {
+    animation: emil-hero-fade 200ms ease 0ms both;
+    filter: none;
+    transform: none;
+  }
 }
 
 /* Feathered atmospheric chapter dissolve & soft edge masks */

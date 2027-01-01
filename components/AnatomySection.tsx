@@ -1,12 +1,28 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useCallback, useState, useSyncExternalStore } from "react";
-import type { TierId } from "@/components/three/ExplodedBuildingScene";
+import { useCallback, useState } from "react";
+import {
+  scrollToDocumentProgress,
+  setActiveVantage,
+  setHighlightedTier,
+  type TierId,
+  type VantageId,
+} from "@/lib/scrollContinuum";
+import { ScrollReveal } from "./ScrollReveal";
+
+const TIER_VANTAGE_MAP: Record<TierId, VantageId> = {
+  tier_05: "vantage_crown",
+  tier_04: "vantage_skybay",
+  tier_03: "vantage_portal",
+  tier_02: "vantage_mspv",
+  tier_01: "vantage_pccp",
+};
 
 interface BuildingTierSpec {
   id: TierId;
   index: string;
+  elevation: string;
+  targetProgress: number;
   title: string;
   badge: string;
   description: string;
@@ -14,11 +30,13 @@ interface BuildingTierSpec {
   metrics: readonly { label: string; value: string }[];
 }
 
-// Top-to-bottom spatial ordering matching the physical 3D cutaway section
+// Top-to-bottom spatial ordering matching the full-page 3D building climb
 const BUILDING_TIERS: readonly BuildingTierSpec[] = [
   {
     id: "tier_05",
     index: "05",
+    elevation: "EL +48.0M",
+    targetProgress: 0.02,
     title: "Rooftop & MSPV Solar PV Array",
     badge: "Solar PV · Digos, Kidapawan, Isabela & Gapan",
     description:
@@ -34,6 +52,8 @@ const BUILDING_TIERS: readonly BuildingTierSpec[] = [
   {
     id: "tier_04",
     index: "04",
+    elevation: "EL +34.0M",
+    targetProgress: 0.26,
     title: "Industrial Envelope & Architectural Plastering",
     badge: "Building Works · Field Crew",
     description:
@@ -49,6 +69,8 @@ const BUILDING_TIERS: readonly BuildingTierSpec[] = [
   {
     id: "tier_03",
     index: "03",
+    elevation: "EL +22.0M",
+    targetProgress: 0.50,
     title: "RC Structural Frame & Metal Decking",
     badge: "Building Construction · GMA, Cavite",
     description:
@@ -64,6 +86,8 @@ const BUILDING_TIERS: readonly BuildingTierSpec[] = [
   {
     id: "tier_02",
     index: "02",
+    elevation: "EL +09.5M",
+    targetProgress: 0.74,
     title: "HDPE Conduit & DC Cable Network",
     badge: "Solar Farm Works · Peñaranda, Nueva Ecija",
     description:
@@ -79,6 +103,8 @@ const BUILDING_TIERS: readonly BuildingTierSpec[] = [
   {
     id: "tier_01",
     index: "01",
+    elevation: "EL ±00.0M",
+    targetProgress: 0.95,
     title: "PCCP Subbase & Foundation Grouting",
     badge: "Civil Works · Bulacan & Gapan",
     description:
@@ -93,65 +119,19 @@ const BUILDING_TIERS: readonly BuildingTierSpec[] = [
   },
 ];
 
-const DEFAULT_EXPLOSION_PCT = 65;
-
-const ExplodedBuildingCanvas = dynamic(
-  () => import("./three/ExplodedBuildingCanvas"),
-  {
-    ssr: false,
-    loading: () => (
-      <div
-        className="flex h-full w-full items-center justify-center bg-transparent"
-        aria-hidden="true"
-      >
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 border border-white/10 bg-slate-deep/40" />
-          <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-light-muted">
-            Loading Section Model
-          </span>
-        </div>
-      </div>
-    ),
-  },
-);
-
-function subscribeReducedMotion(callback: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
-  const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-  mql.addEventListener("change", callback);
-  return () => mql.removeEventListener("change", callback);
-}
-
-function getReducedMotionSnapshot(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function getReducedMotionServerSnapshot(): boolean {
-  return false;
-}
-
 export function AnatomySection() {
-  const [explosionPct, setExplosionPct] = useState<number>(DEFAULT_EXPLOSION_PCT);
   const [selectedTier, setSelectedTier] = useState<TierId>("tier_05");
-  const [resetSignal, setResetSignal] = useState<number>(0);
-
-  const reducedMotion = useSyncExternalStore(
-    subscribeReducedMotion,
-    getReducedMotionSnapshot,
-    getReducedMotionServerSnapshot,
-  );
 
   const activeSpec =
     BUILDING_TIERS.find((t) => t.id === selectedTier) ?? BUILDING_TIERS[0];
 
   const handleSelectTier = useCallback((tierId: TierId) => {
     setSelectedTier(tierId);
+    setHighlightedTier(tierId);
   }, []);
 
-  const handleResetView = useCallback(() => {
-    setExplosionPct(DEFAULT_EXPLOSION_PCT);
-    setResetSignal((n) => n + 1);
+  const handleJumpToElevation = useCallback((targetProgress: number) => {
+    scrollToDocumentProgress(targetProgress);
   }, []);
 
   return (
@@ -160,138 +140,56 @@ export function AnatomySection() {
       aria-labelledby="anatomy-heading"
       className="relative overflow-x-clip bg-transparent text-ink-light"
     >
-      {/* Soft ambient basalt studio light halo that melts invisibly into #0c0e12 on all edges */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_56%_at_34%_54%,rgba(28,35,48,0.52)_0%,rgba(12,14,18,0)_74%)]"
-      />
-
-      <div className="relative z-10 mx-auto max-w-7xl px-6 py-24 sm:px-8 lg:px-12 lg:py-32">
-        {/* Open architectural elevation header (no template section labels, no boxed border) */}
-        <div className="mb-12 flex flex-col gap-6 pb-8 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="mb-3 flex items-center gap-3 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-safety tabular-nums">
-              <span className="inline-block h-px w-6 bg-safety" aria-hidden="true" />
-              <span>El. ±0.00m → +18.40m · Structural Cutaway</span>
-            </p>
-            <h2
-              id="anatomy-heading"
-              className="font-display text-[clamp(3rem,6.6vw,5.5rem)] font-bold uppercase leading-[0.88] tracking-[-0.02em] text-ink-light"
-            >
-              Open the Section
-            </h2>
-          </div>
-
-          <p className="max-w-[46ch] text-[15px] leading-[1.6] text-ink-light-muted md:text-right">
-            Separate our real execution stack from PCCP subbase and grouted
-            posts through HDPE conduits, RC framing, and tilted Solar PV arrays.
-            Drag horizontally to orbit or select any layer.
-          </p>
-        </div>
-
-        {/* Seamless dark-basalt workbench — zero visible canvas box border */}
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.32fr)_minmax(340px,0.68fr)] lg:items-start lg:gap-12">
-          {/* Left column: Borderless floating 3D Stage + minimal control rail */}
-          <div className="flex flex-col gap-5">
-            <div className="relative h-[460px] w-full overflow-hidden sm:h-[540px] lg:h-[640px]">
-              {/* Top-left elevation metadata floating cleanly in studio space */}
-              <div className="pointer-events-none absolute left-2 top-3 z-10 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-light-muted tabular-nums">
-                <span className="inline-block h-1.5 w-1.5 bg-safety" aria-hidden="true" />
-                <span>SEC A-A · PH</span>
-                <span className="text-white/20">|</span>
-                <span className="text-amber/90">{activeSpec.sectorTag}</span>
-              </div>
-
-              {/* Top-right active tier readout */}
-              <div className="pointer-events-none absolute right-2 top-3 z-10 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-light tabular-nums">
-                {activeSpec.index} / 05
-              </div>
-
-              {/* Client-only dark-basalt WebGL cutaway stage with true-alpha radial feather */}
-              <div
-                className="h-full w-full"
-                style={{
-                  maskImage:
-                    "radial-gradient(ellipse 68% 66% at 50% 50%, #000 54%, rgba(0,0,0,0.65) 78%, transparent 100%)",
-                  WebkitMaskImage:
-                    "radial-gradient(ellipse 68% 66% at 50% 50%, #000 54%, rgba(0,0,0,0.65) 78%, transparent 100%)",
-                }}
-              >
-                <ExplodedBuildingCanvas
-                  explosion={explosionPct / 100}
-                  selectedTier={selectedTier}
-                  onSelectTier={handleSelectTier}
-                  resetSignal={resetSignal}
-                  reducedMotion={reducedMotion}
-                />
-              </div>
-
-              {/* Quiet interaction cue */}
-              <div className="pointer-events-none absolute bottom-3 left-2 z-10 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-light-muted/85">
-                Drag to orbit · Click tier to inspect
-              </div>
-            </div>
-
-            {/* Minimal Control Rail: Continuous Assembled ↔ Exploded slider + Reset */}
-            <div className="flex flex-col gap-4 border-t border-white/[0.08] bg-slate-deep/40 px-4 py-4 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
-              <div className="flex flex-1 flex-col gap-2">
-                <div className="flex items-center justify-between gap-4">
-                  <label
-                    htmlFor="anatomy-explosion-range"
-                    className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-light"
-                  >
-                    Section Separation
-                  </label>
-                  <output
-                    htmlFor="anatomy-explosion-range"
-                    className="font-mono text-xs font-medium text-amber tabular-nums"
-                  >
-                    {explosionPct}%
-                  </output>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-light-muted">
-                    Assembled
-                  </span>
-                  <input
-                    id="anatomy-explosion-range"
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={explosionPct}
-                    onChange={(e) => setExplosionPct(Number(e.target.value))}
-                    aria-label="Assembled to exploded building separation"
-                    className="range-architectural flex-1"
-                  />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-light-muted">
-                    Exploded
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleResetView}
-                className="inline-flex shrink-0 cursor-pointer items-center justify-center border border-white/15 bg-transparent px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-light transition-colors hover:border-safety hover:bg-safety hover:text-ink-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
-              >
-                Reset View
-              </button>
-            </div>
-          </div>
-
-          {/* Right column: 5 Keyboard-Accessible Dark-Mode Tier Selectors + Smoked-Slate Spec Card */}
-          <div className="flex flex-col gap-7">
-            {/* Open typographic tier selector list */}
+      <div className="relative z-10 mx-auto max-w-7xl px-6 py-24 sm:px-8 lg:px-12 lg:py-36">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start lg:gap-12">
+          {/* Left 5 Columns: Wide-open viewing window onto the live rising 3D building */}
+          <ScrollReveal className="flex flex-col justify-between lg:col-span-5 lg:sticky lg:top-28">
             <div>
-              <p className="mb-3 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-ink-light-muted">
-                Execution Layers (Solar Array → PCCP Base)
+              <p className="mb-3 flex items-center gap-3 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-safety tabular-nums text-over-scene">
+                <span className="inline-block h-px w-6 bg-safety" aria-hidden="true" />
+                <span>El. ±00.0m → +48.0m · Execution Stack</span>
               </p>
+              <h2
+                id="anatomy-heading"
+                className="font-display text-[clamp(3rem,6.2vw,5.2rem)] font-bold uppercase leading-[0.88] tracking-[-0.02em] text-ink-light text-over-scene"
+              >
+                Read the
+                <span className="block text-amber font-serif font-normal italic normal-case tracking-normal text-[0.78em] mt-1">
+                  Elevation.
+                </span>
+              </h2>
+              <p className="mt-5 max-w-[40ch] text-[15px] leading-[1.65] text-ink-light/85 text-over-scene">
+                Inspect every layer of the active 3D structure behind this
+                pane—from PCCP subbase and grouted foundations up to RC
+                framing, envelope finishes, and rooftop Solar PV arrays.
+              </p>
+            </div>
+
+            {/* Minimal floating elevation readout */}
+            <div className="mt-10 hidden lg:flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.18em] text-ink-light-muted tabular-nums text-over-scene">
+              <span className="h-2 w-2 rounded-full bg-safety shadow-[0_0_10px_rgba(255,107,43,0.85)]" aria-hidden="true" />
+              <span className="text-amber">{activeSpec.elevation}</span>
+              <span className="text-white/25">·</span>
+              <span>Layer {activeSpec.index} / 05</span>
+            </div>
+          </ScrollReveal>
+
+          {/* Right 7 Columns: Translucent Smoked-Glass Execution Stack & Live Spec Card */}
+          <ScrollReveal delayMs={80} className="flex flex-col gap-6 lg:col-span-7">
+            <div className="surface-glass-panel rounded-[4px] p-5 sm:p-7">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-ink-light-muted">
+                  Execution Layers (Solar Array → PCCP Base)
+                </p>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-amber tabular-nums">
+                  {activeSpec.index} / 05
+                </span>
+              </div>
+
               <div
                 role="group"
                 aria-label="Select execution layer to inspect"
-                className="flex flex-col border-t border-white/[0.08]"
+                className="flex flex-col border-t border-white/[0.1]"
               >
                 {BUILDING_TIERS.map((tier) => {
                   const isActive = tier.id === selectedTier;
@@ -301,13 +199,16 @@ export function AnatomySection() {
                       type="button"
                       aria-pressed={isActive}
                       onClick={() => handleSelectTier(tier.id)}
-                      className={`group relative flex w-full cursor-pointer items-center gap-3.5 border-b border-white/[0.08] px-3 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-safety ${
+                      onPointerEnter={() => setHighlightedTier(tier.id)}
+                      onPointerLeave={() => setHighlightedTier(null)}
+                      onFocus={() => setHighlightedTier(tier.id)}
+                      onBlur={() => setHighlightedTier(null)}
+                      className={`pressable group relative flex w-full cursor-pointer items-center gap-3.5 border-b border-white/[0.1] px-3 py-3.5 text-left transition-[background-color,color,transform] duration-180 ease-[var(--ease-out)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-safety ${
                         isActive
-                          ? "bg-white/[0.06] text-ink-light"
-                          : "bg-transparent text-ink-light-muted hover:bg-white/[0.03] hover:text-ink-light"
+                          ? "bg-white/[0.08] text-ink-light"
+                          : "bg-transparent text-ink-light-muted hover:bg-white/[0.04] hover:text-ink-light"
                       }`}
                     >
-                      {/* Crisp left safety bar for active layer */}
                       <span
                         aria-hidden="true"
                         className={`absolute inset-y-0 left-0 w-[2px] transition-opacity ${
@@ -316,7 +217,7 @@ export function AnatomySection() {
                       />
 
                       <span
-                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center font-mono text-xs font-medium tabular-nums transition-colors ${
+                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] font-mono text-xs font-medium tabular-nums transition-colors ${
                           isActive
                             ? "bg-safety text-ink-dark"
                             : "text-ink-light-muted group-hover:text-ink-light"
@@ -335,10 +236,10 @@ export function AnatomySection() {
                         </span>
                         <span
                           className={`mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.12em] tabular-nums ${
-                            isActive ? "text-amber" : "text-ink-light-muted/80"
+                            isActive ? "text-amber" : "text-ink-light-muted/85"
                           }`}
                         >
-                          {tier.sectorTag}
+                          {tier.elevation} · {tier.sectorTag}
                         </span>
                       </span>
 
@@ -347,7 +248,7 @@ export function AnatomySection() {
                         className={`font-mono text-xs transition-opacity ${
                           isActive
                             ? "text-safety opacity-100"
-                            : "opacity-0 group-hover:opacity-60"
+                            : "opacity-0 group-hover:opacity-65"
                         }`}
                       >
                         →
@@ -358,55 +259,69 @@ export function AnatomySection() {
               </div>
             </div>
 
-            {/* Live smoked-slate scope spec card */}
+            {/* Live smoked-glass scope spec card with subtle blur-masked swap */}
             <div
               aria-live="polite"
               aria-atomic="true"
-              className="relative overflow-hidden border border-white/[0.08] bg-slate-deep/65 p-6 backdrop-blur-md shadow-[0_24px_64px_-28px_rgba(0,0,0,0.85)]"
+              className="surface-glass-panel relative overflow-hidden rounded-[4px] p-6 sm:p-8"
             >
-              {/* Subtle top specular rim highlight */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber/40 to-transparent"
               />
 
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
-                <span className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-ink-light tabular-nums">
-                  Layer {activeSpec.index} — 05
-                </span>
-                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted tabular-nums">
-                  {activeSpec.id.toUpperCase()}
-                </span>
-              </div>
-
-              <h3 className="font-display text-3xl font-bold uppercase leading-[0.94] tracking-[-0.015em] text-ink-light">
-                {activeSpec.title}
-              </h3>
-
-              {/* High-contrast scope badge (ink-dark on safety: 6.7:1) */}
-              <div className="mt-3 inline-block bg-safety px-2.5 py-1 font-mono text-[11px] font-medium text-ink-dark">
-                {activeSpec.badge}
-              </div>
-
-              <p className="mt-4 max-w-[46ch] text-sm leading-[1.6] text-ink-light-muted">
-                {activeSpec.description}
-              </p>
-
-              {/* Open hairline metric readout grid */}
-              <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/[0.08] pt-5">
-                {activeSpec.metrics.map((metric) => (
-                  <div key={metric.label}>
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-light-muted">
-                      {metric.label}
-                    </dt>
-                    <dd className="mt-1 font-mono text-sm font-medium text-ink-light tabular-nums">
-                      {metric.value}
-                    </dd>
+              <div key={activeSpec.id} className="emil-swap-in">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.1] pb-3.5">
+                  <span className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-ink-light tabular-nums">
+                    Layer {activeSpec.index} — {activeSpec.elevation}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveVantage(TIER_VANTAGE_MAP[activeSpec.id])}
+                      className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-safety/60 bg-safety/15 px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-safety transition-[background-color,border-color,color,transform] duration-180 ease-[var(--ease-out)] hover:bg-safety hover:text-ink-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                    >
+                      Enter Layer POV
+                      <span aria-hidden="true">⊙</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToElevation(activeSpec.targetProgress)}
+                      className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber/45 bg-obsidian/45 px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-amber transition-[background-color,border-color,color,transform] duration-180 ease-[var(--ease-out)] hover:border-safety hover:bg-safety hover:text-ink-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                    >
+                      Jump to Elevation
+                      <span aria-hidden="true">↗</span>
+                    </button>
                   </div>
-                ))}
-              </dl>
+                </div>
+
+                <h3 className="font-display text-3xl font-bold uppercase leading-[0.94] tracking-[-0.015em] text-ink-light sm:text-4xl">
+                  {activeSpec.title}
+                </h3>
+
+                <div className="mt-3 inline-block rounded-[2px] bg-safety px-2.5 py-1 font-mono text-[11px] font-medium text-ink-dark">
+                  {activeSpec.badge}
+                </div>
+
+                <p className="mt-4 max-w-[54ch] text-sm leading-[1.65] text-ink-light/82">
+                  {activeSpec.description}
+                </p>
+
+                <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/[0.1] pt-5 sm:grid-cols-4">
+                  {activeSpec.metrics.map((metric) => (
+                    <div key={metric.label}>
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-light-muted">
+                        {metric.label}
+                      </dt>
+                      <dd className="mt-1 font-mono text-sm font-medium text-ink-light tabular-nums">
+                        {metric.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       </div>
     </section>
