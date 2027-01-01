@@ -755,31 +755,31 @@ export function TimelineComparison() {
     <section
       id="timeline"
       aria-labelledby="timeline-heading"
-      className="relative bg-transparent text-ink-light py-28 md:py-40 overflow-x-clip"
+      className="relative border-t border-[#e2e0da] bg-white text-[#111318] py-24 md:py-32 overflow-x-clip"
     >
       <div className="relative mx-auto max-w-7xl px-6 md:px-10">
         {/* Header Row */}
-        <ScrollReveal className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-14 md:mb-16">
+        <ScrollReveal className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-12 md:mb-14">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety mb-5 text-over-scene">
-              <span className="inline-block h-px w-7 bg-safety/80" aria-hidden="true" />
+            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-[#e85d1a] mb-4">
+              <span className="inline-block h-px w-6 bg-[#e85d1a]" aria-hidden="true" />
               Field Progression · Stage Comparison
             </p>
             <h2
               id="timeline-heading"
-              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.6rem,6vw,5.2rem)] text-ink-light text-over-scene"
+              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.5rem,5.4vw,4.6rem)] text-[#111318]"
             >
               Field execution, ground to commissioning
             </h2>
-            <p className="mt-5 text-base md:text-lg text-ink-light/85 leading-[1.6] max-w-[58ch] text-over-scene">
-              Drag across the optical frame or use arrow keys to compare active
-              site preparation against completed Philippine civil, building, and
+            <p className="mt-4 text-base text-[#5a606c] leading-[1.6] max-w-[58ch]">
+              Drag across the frame or use arrow keys to compare active site
+              preparation against completed Philippine civil, building, and
               solar PV works.
             </p>
           </div>
 
           {/* 3-Project Switcher with duplicate-layer clip-path indicator */}
-          <div className="surface-glass-panel relative inline-flex self-start lg:self-end p-1 rounded-full">
+          <div className="relative inline-flex self-start lg:self-end rounded-full border border-[#e2e0da] bg-[#f6f5f2] p-1">
             <div
               ref={tabListRef}
               role="tablist"
@@ -802,7 +802,7 @@ export function TimelineComparison() {
                     aria-controls={`panel-${project.id}`}
                     tabIndex={isSelected ? 0 : -1}
                     onClick={() => setActiveId(project.id)}
-                    className="pressable relative z-10 px-4 py-2 rounded-full text-[11px] font-mono uppercase tracking-[0.11em] transition-[color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer text-ink-light-muted hover:text-ink-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                    className="pressable relative z-10 px-4 py-2 rounded-full text-[11px] font-mono uppercase tracking-[0.11em] cursor-pointer text-[#5a606c] hover:text-[#111318]"
                   >
                     {project.name}
                   </button>
@@ -812,13 +812,13 @@ export function TimelineComparison() {
               <div
                 ref={tabOverlayRef}
                 aria-hidden="true"
-                className="emil-clip-tabs-overlay pointer-events-none absolute inset-0 z-20 flex flex-wrap gap-1 rounded-full bg-safety shadow-[0_6px_24px_-6px_rgba(255,107,43,0.6)]"
+                className="emil-clip-tabs-overlay pointer-events-none absolute inset-0 z-20 flex flex-wrap gap-1 rounded-full bg-[#e85d1a]"
                 style={{ clipPath: "inset(0 100% 0 0 round 9999px)" }}
               >
                 {PROJECTS.map((project) => (
                   <span
                     key={project.id}
-                    className="px-4 py-2 rounded-full text-[11px] font-mono font-semibold uppercase tracking-[0.11em] text-ink-dark"
+                    className="px-4 py-2 rounded-full text-[11px] font-mono font-semibold uppercase tracking-[0.11em] text-white"
                   >
                     {project.name}
                   </span>
@@ -828,27 +828,23 @@ export function TimelineComparison() {
           </div>
         </ScrollReveal>
 
-        {/* Tactile Optical Comparison Viewport inside translucent smoked glass */}
-        <ScrollReveal delayMs={80}>
+        {/* Clean Architectural Comparison Viewport */}
+        <ScrollReveal delayMs={60}>
         <div
           id={`panel-${activeProject.id}`}
           role="tabpanel"
           aria-labelledby={`tab-${activeProject.id}`}
-          className="surface-glass-panel relative rounded-[6px] p-4 sm:p-6 md:p-7"
+          className="rounded-[6px] border border-[#e2e0da] bg-[#f6f5f2] p-4 sm:p-6 md:p-7"
         >
-          {/* Floating Telemetry Bar above the lens */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 px-1 text-[11px] font-mono uppercase tracking-[0.15em] text-ink-light-muted">
-            <div className="flex items-center gap-3">
-              <span
-                className="inline-block h-1.5 w-1.5 rounded-full bg-safety shadow-[0_0_10px_rgba(255,107,43,0.9)]"
-                aria-hidden="true"
-              />
-              <span className="text-ink-light font-medium">{activeProject.name}</span>
-              <span className="hidden sm:inline text-white/20">/</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 px-1 text-[11px] font-mono uppercase tracking-[0.14em] text-[#5a606c]">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#e85d1a]" aria-hidden="true" />
+              <span className="text-[#111318] font-medium">{activeProject.name}</span>
+              <span className="hidden sm:inline text-[#c9c6be]">/</span>
               <span className="hidden sm:inline">{activeProject.typology}</span>
             </div>
             <div className="flex items-center gap-4 tabular-nums">
-              <span className="hidden md:inline text-amber/85">{activeProject.scopeTag}</span>
+              <span className="hidden md:inline text-[#e85d1a]">{activeProject.scopeTag}</span>
               <span>{activeProject.location}</span>
             </div>
           </div>
@@ -1047,19 +1043,19 @@ export function TimelineComparison() {
             />
           </div>
 
-          {/* Summary & Quick-Jump Control Row — open floating layout */}
-          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between pt-7 pb-8 px-1">
-            <p className="text-sm md:text-[0.95rem] text-ink-light-muted leading-[1.6] max-w-[62ch]">
+          {/* Summary & Quick-Jump Control Row */}
+          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between pt-6 pb-6 px-1">
+            <p className="text-sm text-[#5a606c] leading-[1.6] max-w-[62ch]">
               {activeProject.summary}
             </p>
-            <div className="flex items-center gap-1.5 shrink-0 p-1 rounded-full bg-white/[0.03] ring-1 ring-white/[0.07]">
+            <div className="flex items-center gap-1.5 shrink-0 p-1 rounded-full border border-[#e2e0da] bg-white">
               <button
                 type="button"
                 onClick={() => setSplit(100)}
-                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-[background-color,color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.12em] cursor-pointer ${
                   split === 100
-                    ? "bg-white/12 text-ink-light"
-                    : "text-ink-light-muted hover:text-ink-light"
+                    ? "bg-[#111318] text-white"
+                    : "text-[#5a606c] hover:text-[#111318]"
                 }`}
               >
                 Site Prep
@@ -1067,10 +1063,10 @@ export function TimelineComparison() {
               <button
                 type="button"
                 onClick={() => setSplit(50)}
-                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-[background-color,color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.12em] cursor-pointer ${
                   split === 50
-                    ? "bg-white/12 text-ink-light"
-                    : "text-ink-light-muted hover:text-ink-light"
+                    ? "bg-[#111318] text-white"
+                    : "text-[#5a606c] hover:text-[#111318]"
                 }`}
               >
                 50 / 50
@@ -1078,10 +1074,10 @@ export function TimelineComparison() {
               <button
                 type="button"
                 onClick={() => setSplit(0)}
-                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.14em] transition-[background-color,color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety ${
+                className={`pressable px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-[0.12em] cursor-pointer ${
                   split === 0
-                    ? "bg-white/12 text-ink-light"
-                    : "text-ink-light-muted hover:text-ink-light"
+                    ? "bg-[#111318] text-white"
+                    : "text-[#5a606c] hover:text-[#111318]"
                 }`}
               >
                 Completed
@@ -1089,24 +1085,13 @@ export function TimelineComparison() {
             </div>
           </div>
 
-          {/* Open Architectural Metadata Strip — zero wireframe boxes */}
-          <dl className="relative grid grid-cols-2 lg:grid-cols-4 gap-y-8 gap-x-8 pt-8 px-1">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/14 via-white/8 to-transparent"
-            />
-            {activeProject.metrics.map((metric, idx) => (
-              <div key={metric.label} className="relative pl-0 lg:pl-6">
-                {idx > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="hidden lg:block absolute left-0 top-1 bottom-1 w-px bg-gradient-to-b from-white/14 via-white/6 to-transparent"
-                  />
-                )}
-                <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-light-muted">
+          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-y-6 gap-x-8 border-t border-[#e2e0da] pt-6 px-1">
+            {activeProject.metrics.map((metric) => (
+              <div key={metric.label}>
+                <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#5a606c]">
                   {metric.label}
                 </dt>
-                <dd className="mt-2 font-mono text-lg md:text-xl font-medium tracking-[-0.02em] text-ink-light tabular-nums">
+                <dd className="mt-1.5 font-mono text-base font-medium text-[#111318] tabular-nums">
                   {metric.value}
                 </dd>
               </div>

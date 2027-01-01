@@ -220,76 +220,62 @@ export function CapabilitiesSection() {
     <section
       id="services"
       aria-labelledby="services-heading"
-      className="relative bg-transparent text-ink-light py-28 md:py-40 overflow-x-clip"
+      className="relative bg-[#f6f5f2] text-[#111318] py-24 md:py-32 overflow-x-clip"
     >
       <div className="relative mx-auto max-w-7xl px-6 md:px-10">
         {/* Top Block: Open Architectural Core Disciplines (01–06) */}
-        <ScrollReveal className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-16 md:mb-20">
+        <ScrollReveal className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-14 md:mb-16">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-safety mb-5 text-over-scene">
-              <span className="inline-block h-px w-7 bg-safety/80" aria-hidden="true" />
+            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-[#e85d1a] mb-4">
+              <span className="inline-block h-px w-6 bg-[#e85d1a]" aria-hidden="true" />
               Core Disciplines · Field Execution
             </p>
             <h2
               id="services-heading"
-              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.7rem,6vw,5.4rem)] text-ink-light text-over-scene"
+              className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(2.6rem,5.8vw,4.8rem)] text-[#111318]"
             >
               Built for field
-              <span className="block text-ink-light/90">execution</span>
+              <span className="block text-[#5a606c] font-serif font-normal italic normal-case tracking-normal text-[0.82em]">execution.</span>
             </h2>
-            <p className="mt-6 text-base md:text-lg text-ink-light/85 leading-[1.6] max-w-[58ch] text-over-scene">
+            <p className="mt-5 text-base text-[#5a606c] leading-[1.6] max-w-[56ch]">
               {COMPANY.deliveryFocus}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em] text-ink-light-muted self-start lg:self-end pb-1 text-over-scene">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#5a606c] self-start lg:self-end pb-1">
             {COMPANY.sectors.map((sector, idx) => (
               <React.Fragment key={sector}>
-                <span className="text-ink-light/85">{sector}</span>
+                <span className="text-[#111318]">{sector}</span>
                 {idx < COMPANY.sectors.length - 1 && (
-                  <span className="h-1 w-1 rounded-full bg-amber/70" aria-hidden="true" />
+                  <span className="h-1 w-1 rounded-full bg-[#e85d1a]" aria-hidden="true" />
                 )}
               </React.Fragment>
             ))}
           </div>
         </ScrollReveal>
 
-        {/* Translucent Smoked-Glass Discipline Grid — live building glides visibly behind & between */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7 mb-28 md:mb-40">
+        {/* Neat Clean Architectural Discipline Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#e2e0da] border border-[#e2e0da] mb-24 md:mb-32">
           {CORE_SERVICES.map((service) => (
             <article
               key={service.number}
-              className="surface-glass-panel group relative isolate flex flex-col justify-between rounded-[4px] p-6 md:p-7 transition-colors duration-300 hover:border-white/20"
+              className="group flex flex-col justify-between bg-white p-7 md:p-8 transition-colors duration-200 hover:bg-[#faf9f6]"
             >
-              {/* Soft directional mineral sheen on hover */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -z-10 rounded-[4px] bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.06)_0%,rgba(255,107,43,0.04)_42%,transparent_76%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-              />
-
-              {/* Accent hairline (composite-only scaleX transform) */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/20 via-slate-line/60 to-transparent"
-              >
-                <span className="block h-full w-full origin-left scale-x-0 bg-gradient-to-r from-safety via-amber/80 to-transparent transition-transform duration-300 ease-[var(--ease-out)] group-hover:scale-x-100" />
-              </div>
-
               <div>
-                <div className="flex items-baseline justify-between gap-4 mb-5">
-                  <span className="font-mono text-sm font-medium tabular-nums tracking-[0.14em] text-amber/95 transition-colors duration-200 group-hover:text-safety">
+                <div className="flex items-baseline justify-between gap-4 mb-6">
+                  <span className="font-mono text-xs font-semibold tabular-nums tracking-[0.14em] text-[#e85d1a]">
                     {service.number}
                   </span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-light-muted/90">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5a606c]">
                     {service.category}
                   </span>
                 </div>
 
-                <h3 className="font-display font-bold uppercase tracking-[-0.015em] text-[1.75rem] md:text-[2rem] leading-[1.02] text-ink-light transition-transform duration-200 ease-[var(--ease-out)] motion-safe:group-hover:translate-x-0.5">
+                <h3 className="font-display font-bold uppercase tracking-[-0.015em] text-[1.7rem] md:text-[1.9rem] leading-[1.02] text-[#111318]">
                   {service.title}
                 </h3>
 
-                <p className="mt-3.5 text-sm md:text-[0.95rem] text-ink-light/78 leading-[1.65] max-w-[38ch]">
+                <p className="mt-3 text-sm text-[#5a606c] leading-[1.65] max-w-[38ch]">
                   {service.summary}
                 </p>
               </div>
@@ -297,32 +283,26 @@ export function CapabilitiesSection() {
           ))}
         </div>
 
-        {/* Soft Breathing Separator */}
-        <div
-          aria-hidden="true"
-          className="h-px w-full bg-gradient-to-r from-transparent via-white/15 to-transparent mb-24 md:mb-32"
-        />
-
         {/* Middle Block: Selected 2025–2026 Philippine Project Monograph */}
         <div
           id="projects"
-          className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-14 md:mb-20"
+          className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between mb-12 md:mb-16"
         >
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-amber mb-4 text-over-scene">
-              <span className="inline-block h-px w-7 bg-amber/75" aria-hidden="true" />
+            <p className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-[#e85d1a] mb-4">
+              <span className="inline-block h-px w-6 bg-[#e85d1a]" aria-hidden="true" />
               2025 – 2026 Track Record · {COMPANY.country}
             </p>
-            <h3 className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.92] text-[clamp(2.1rem,4.8vw,3.9rem)] text-ink-light text-over-scene">
+            <h3 className="font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.92] text-[clamp(2.1rem,4.6vw,3.6rem)] text-[#111318]">
               Selected Philippine projects
             </h3>
-            <p className="mt-4 text-sm md:text-base text-ink-light/85 leading-[1.6] max-w-[56ch] text-over-scene">
+            <p className="mt-3 text-sm md:text-base text-[#5a606c] leading-[1.6] max-w-[56ch]">
               Active and completed civil, building, and solar PV site deliveries
               documented across Luzon and Mindanao.
             </p>
           </div>
 
-          <div className="surface-glass-panel relative inline-flex self-start lg:self-end p-1 rounded-full">
+          <div className="relative inline-flex self-start lg:self-end rounded-full border border-[#e2e0da] bg-white p-1">
             <div
               ref={filterListRef}
               role="tablist"
@@ -345,7 +325,7 @@ export function CapabilitiesSection() {
                     aria-controls="project-portfolio-panel"
                     tabIndex={isSelected ? 0 : -1}
                     onClick={() => setActiveFilter(option.value)}
-                    className="pressable relative z-10 px-3.5 py-2 rounded-full font-mono text-[11px] uppercase tracking-[0.12em] transition-[color,transform] duration-180 ease-[var(--ease-out)] cursor-pointer tabular-nums text-ink-light-muted hover:text-ink-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safety"
+                    className="pressable relative z-10 px-3.5 py-2 rounded-full font-mono text-[11px] uppercase tracking-[0.12em] cursor-pointer tabular-nums text-[#5a606c] hover:text-[#111318]"
                   >
                     {option.label}{" "}
                     <span className="opacity-60">{counts[option.value]}</span>
@@ -353,20 +333,19 @@ export function CapabilitiesSection() {
                 );
               })}
 
-              {/* Duplicate active-state strip clipped via GPU clip-path */}
               <div
                 ref={filterOverlayRef}
                 aria-hidden="true"
-                className="emil-clip-tabs-overlay pointer-events-none absolute inset-0 z-20 flex flex-wrap items-center gap-1 rounded-full bg-safety shadow-[0_6px_22px_-6px_rgba(255,107,43,0.6)]"
+                className="emil-clip-tabs-overlay pointer-events-none absolute inset-0 z-20 flex flex-wrap items-center gap-1 rounded-full bg-[#111318]"
                 style={{ clipPath: "inset(0 100% 0 0 round 9999px)" }}
               >
                 {FILTER_OPTIONS.map((option) => (
                   <span
                     key={option.value}
-                    className="px-3.5 py-2 rounded-full font-mono text-[11px] font-semibold uppercase tracking-[0.12em] tabular-nums text-ink-dark"
+                    className="px-3.5 py-2 rounded-full font-mono text-[11px] font-semibold uppercase tracking-[0.12em] tabular-nums text-white"
                   >
                     {option.label}{" "}
-                    <span className="opacity-75">{counts[option.value]}</span>
+                    <span className="opacity-70">{counts[option.value]}</span>
                   </span>
                 ))}
               </div>
@@ -374,12 +353,12 @@ export function CapabilitiesSection() {
           </div>
         </div>
 
-        {/* Asymmetric Staggered Editorial Photo Plates */}
+        {/* Clean Asymmetric Photo Plates */}
         <div
           id="project-portfolio-panel"
           role="tabpanel"
           aria-live="polite"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-x-10 lg:gap-x-12 gap-y-16 md:gap-y-20 mb-28 md:mb-36 items-start"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-x-8 lg:gap-x-10 gap-y-12 md:gap-y-16 mb-20 md:mb-28 items-start"
         >
           {visibleProjects.map((project, index) => {
             const isOngoing = project.status === "Ongoing";
@@ -400,22 +379,20 @@ export function CapabilitiesSection() {
                 key={project.code}
                 className={`group flex flex-col ${slot.spanClass} ${slot.offsetClass}`}
               >
-                {/* Cinematic Field Photograph Frame */}
                 <div
                   ref={(el) => {
                     if (el) plateRefs.current.set(project.code, el);
                     else plateRefs.current.delete(project.code);
                   }}
                   data-project-code={project.code}
-                  className={`relative ${slot.aspectClass} w-full overflow-hidden rounded-[3px] bg-slate-deep shadow-[0_34px_80px_-28px_rgba(0,0,0,0.82)] ring-1 ring-inset ring-white/[0.09]`}
+                  className={`relative ${slot.aspectClass} w-full overflow-hidden rounded-[4px] border border-[#e2e0da] bg-[#eae8e2]`}
                 >
-                  {/* Parallax wrapper */}
                   <div
                     ref={(el) => {
                       if (el) imgRefs.current.set(project.code, el);
                       else imgRefs.current.delete(project.code);
                     }}
-                    className="absolute inset-0 will-change-transform transition-[filter] duration-700"
+                    className="absolute inset-0 will-change-transform"
                   >
                     <Image
                       src={project.image}
@@ -424,125 +401,72 @@ export function CapabilitiesSection() {
                       sizes={slot.sizes}
                       loading={isPriorityCard ? "eager" : "lazy"}
                       decoding={isPriorityCard ? "sync" : "async"}
-                      className="object-cover object-center contrast-[1.07] saturate-[0.88] brightness-[0.94] transition-[filter,transform] duration-[450ms] ease-[var(--ease-out)] group-hover:saturate-[1.02] group-hover:brightness-[1.02] motion-safe:group-hover:scale-[1.03]"
+                      className="object-cover object-center transition-transform duration-500 ease-[var(--ease-out)] motion-safe:group-hover:scale-[1.03]"
                     />
                   </div>
 
-                  {/* Subtle architectural edge grading & depth vignette */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(12,14,18,0.52)_100%)]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-obsidian/85 via-obsidian/28 to-transparent"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-obsidian/60 to-transparent"
-                  />
-
-                  {/* Subtle top specular glass rim */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-65"
-                  />
-
-                  {/* Minimal floating field tags — zero cluttered pill stacks */}
-                  <div className="pointer-events-none absolute top-4 right-4 md:top-5 md:right-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-light drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                  <div className="pointer-events-none absolute top-3.5 right-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/92 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#111318]">
                     <span
                       aria-hidden="true"
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        isOngoing
-                          ? "bg-safety shadow-[0_0_10px_rgba(255,107,43,0.9)]"
-                          : "bg-amber shadow-[0_0_8px_rgba(232,201,136,0.7)]"
-                      }`}
+                      className={`h-1.5 w-1.5 rounded-full ${isOngoing ? "bg-[#e85d1a]" : "bg-[#1e6f50]"}`}
                     />
                     <span>{project.status}</span>
                   </div>
-
-                  <div className="pointer-events-none absolute bottom-4 left-4 right-4 md:bottom-5 md:left-5 md:right-5 flex items-end justify-between gap-4 font-mono text-[10px] md:text-[11px] uppercase tracking-[0.16em] text-ink-light/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                    <div className="flex items-center gap-2.5 tabular-nums">
-                      <span className="text-amber font-medium">{project.code}</span>
-                      <span className="inline-block h-px w-4 bg-white/35" aria-hidden="true" />
-                      <span>{project.category}</span>
-                    </div>
-                    <span className="text-ink-light/75">{project.region}</span>
-                  </div>
                 </div>
 
-                {/* Open Editorial Caption inside subtle smoked glass */}
-                <div className="surface-glass-panel mt-4 rounded-[4px] p-5 md:p-6 flex flex-col gap-2.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-light-muted">
-                    <span>{project.location}</span>
-                    <span className="tabular-nums text-amber/90">{project.dateLabel}</span>
+                <div className="mt-4 flex flex-col gap-1.5 border-b border-[#e2e0da] pb-5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#5a606c]">
+                    <span>
+                      <strong className="text-[#e85d1a]">{project.code}</strong> · {project.location}
+                    </span>
+                    <span className="tabular-nums">{project.dateLabel}</span>
                   </div>
 
-                  <h4 className="font-display font-bold uppercase tracking-[-0.015em] text-2xl md:text-[1.85rem] leading-[1.04] text-ink-light transition-colors duration-300 group-hover:text-white">
+                  <h4 className="font-display font-bold uppercase tracking-[-0.015em] text-2xl md:text-[1.75rem] leading-[1.04] text-[#111318]">
                     {project.title}
                   </h4>
 
-                  <p className="text-sm md:text-[0.95rem] text-ink-light/80 leading-[1.62] max-w-[58ch]">
+                  <p className="text-sm text-[#5a606c] leading-[1.6] max-w-[58ch]">
                     {project.scope}
                   </p>
-
-                  {project.highlights.length > 0 && (
-                    <ul className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-light-muted/90">
-                      {project.highlights.map((item, i) => (
-                        <React.Fragment key={item}>
-                          <li>{item}</li>
-                          {i < project.highlights.length - 1 && (
-                            <li aria-hidden="true" className="text-white/25">
-                              /
-                            </li>
-                          )}
-                        </React.Fragment>
-                      ))}
-                    </ul>
-                  )}
                 </div>
               </article>
             );
           })}
         </div>
 
-        {/* Understated Architectural Dossier Strip: DTI & Field Leadership */}
-        <div className="surface-glass-panel relative rounded-[4px] p-7 md:p-10">
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between pb-8">
+        {/* Clean Registration & Leadership Strip */}
+        <div className="rounded-[4px] border border-[#e2e0da] bg-white p-7 md:p-10">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-[#e2e0da] pb-6">
             <div>
-              <p className="inline-flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-safety mb-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-safety/90" aria-hidden="true" />
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#e85d1a] mb-1.5">
                 Verified Registration
               </p>
-              <p className="font-mono text-xs md:text-sm text-ink-light/95 tabular-nums tracking-[0.06em]">
+              <p className="font-mono text-xs md:text-sm text-[#111318] tabular-nums">
                 DTI Business Name No. {COMPANY.dtiNumber} · {COMPANY.dtiScope}{" "}
                 Scope · Valid {COMPANY.dtiValidity}
               </p>
             </div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-light-muted">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#5a606c]">
               Registered Owner:{" "}
-              <span className="text-ink-light/90">{COMPANY.registeredOwner}</span>
+              <span className="text-[#111318] font-medium">{COMPANY.registeredOwner}</span>
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10 pt-8 relative">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-white/14 via-white/8 to-transparent"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 pt-6">
             {LEADERSHIP.map((leader) => (
               <div key={leader.initials} className="flex items-center gap-4">
                 <div
                   aria-hidden="true"
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[2px] bg-obsidian/55 ring-1 ring-amber/40 font-mono text-xs font-semibold tracking-[0.12em] text-amber"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border border-[#e2e0da] bg-[#f6f5f2] font-mono text-xs font-semibold tracking-[0.1em] text-[#111318]"
                 >
                   {leader.initials}
                 </div>
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-light-muted">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#5a606c]">
                     {leader.role}
                   </p>
-                  <p className="mt-1 font-display font-bold uppercase tracking-[0.01em] text-lg md:text-xl leading-tight text-ink-light">
+                  <p className="mt-0.5 font-display font-bold uppercase text-lg leading-tight text-[#111318]">
                     {leader.name}
                   </p>
                 </div>
