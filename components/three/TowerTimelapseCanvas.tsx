@@ -7,11 +7,24 @@ import {
   type TimelapseTelemetry,
 } from "./TowerTimelapseScene";
 
+export interface TowerSceneInteractionHandle {
+  onLookDragDelta: (
+    dxPx: number,
+    dyPx: number,
+    viewportW: number,
+    viewportH: number,
+  ) => void;
+  onLookDragEnd: () => void;
+  triggerClickImpulse: (normX: number, normY: number) => void;
+}
+
 export interface TowerTimelapseCanvasProps {
   progressRef: MutableRefObject<number>;
   reducedMotion: boolean;
   syncVersion: number;
   onTelemetry: (data: TimelapseTelemetry) => void;
+  onReady?: () => void;
+  interactionRef?: MutableRefObject<TowerSceneInteractionHandle | null>;
 }
 
 function TimelapseSvgFallback() {
@@ -101,16 +114,23 @@ export default function TowerTimelapseCanvas({
   reducedMotion,
   syncVersion,
   onTelemetry,
+  onReady,
+  interactionRef,
 }: TowerTimelapseCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<TowerTimelapseScene | null>(null);
   const onTelemetryRef = useRef(onTelemetry);
+  const onReadyRef = useRef(onReady);
   const reducedMotionRef = useRef(reducedMotion);
   const [fallbackActive, setFallbackActive] = useState(false);
 
   useEffect(() => {
     onTelemetryRef.current = onTelemetry;
   }, [onTelemetry]);
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -146,9 +166,18 @@ export default function TowerTimelapseCanvas({
         initialProgress: progressRef.current,
         getProgress: () => progressRef.current,
         onTelemetry: (data) => onTelemetryRef.current(data),
+        onReady: () => onReadyRef.current?.(),
         onContextLost: () => setFallbackActive(true),
       });
       sceneRef.current = scene;
+      if (interactionRef) {
+        interactionRef.current = {
+          onLookDragDelta: (dx, dy, vw, vh) =>
+            scene?.onLookDragDelta(dx, dy, vw, vh),
+          onLookDragEnd: () => scene?.onLookDragEnd(),
+          triggerClickImpulse: (nx, ny) => scene?.triggerClickImpulse(nx, ny),
+        };
+      }
     } catch {
       canvas.remove();
       const raf = requestAnimationFrame(() => setFallbackActive(true));
@@ -156,11 +185,14 @@ export default function TowerTimelapseCanvas({
     }
 
     return () => {
+      if (interactionRef) {
+        interactionRef.current = null;
+      }
       scene?.dispose();
       sceneRef.current = null;
       canvas.remove();
     };
-  }, [progressRef]);
+  }, [progressRef, interactionRef]);
 
   if (fallbackActive) {
     return <TimelapseSvgFallback />;
