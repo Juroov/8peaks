@@ -270,6 +270,91 @@ export function createConcreteTextures(): {
     rCtx.fillRect(jointX, y, 2.5, h);
   }
 
+  // Seamless tileable macro curing & surface roughness mottling (breaks base tile repetition)
+  // Precompute smooth low-frequency field at 256x256 and bilinearly sample at 1024x1024 for fast startup
+  const grid = 256;
+  const macroGrid = new Float32Array(grid * grid);
+  const fineGrid = new Float32Array(grid * grid);
+  for (let gy = 0; gy < grid; gy++) {
+    const v = gy / grid;
+    for (let gx = 0; gx < grid; gx++) {
+      const u = gx / grid;
+      const gi = gy * grid + gx;
+      macroGrid[gi] = tileableFbm(u, v, 3, 4, 307);
+      fineGrid[gi] = tileableValueNoise(u, v, 24, 521);
+    }
+  }
+  const sampleGrid = (buf: Float32Array, fx: number, fy: number): number => {
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const x1 = (x0 + 1) & 255;
+    const y1 = (y0 + 1) & 255;
+    const r0 = y0 * grid;
+    const r1 = y1 * grid;
+    const a = buf[r0 + x0];
+    const b = buf[r0 + x1];
+    const c = buf[r1 + x0];
+    const d = buf[r1 + x1];
+    return a + (b - a) * tx + (c + (d - c) * tx - (a + (b - a) * tx)) * ty;
+  };
+
+  const macroImg = aCtx.getImageData(0, 0, size, size);
+  const rMacroImg = rCtx.getImageData(0, 0, size, size);
+  const mData = macroImg.data;
+  const rData = rMacroImg.data;
+  const scaleToGrid = grid / size;
+  for (let y = 0; y < size; y++) {
+    const fy = y * scaleToGrid;
+    for (let x = 0; x < size; x++) {
+      const fx = x * scaleToGrid;
+      const nMacro = sampleGrid(macroGrid, fx, fy);
+      const nFine = sampleGrid(fineGrid, fx, fy);
+      const shade = 0.89 + nMacro * 0.19 + (nFine - 0.5) * 0.05;
+      const warmShift = (nMacro - 0.5) * 6;
+      const idx = (y * size + x) * 4;
+      mData[idx] = Math.min(255, Math.max(0, Math.round(mData[idx] * shade + warmShift)));
+      mData[idx + 1] = Math.min(255, Math.max(0, Math.round(mData[idx + 1] * shade)));
+      mData[idx + 2] = Math.min(255, Math.max(0, Math.round(mData[idx + 2] * shade - warmShift * 0.8)));
+
+      const rMod = 0.84 + (1 - nMacro) * 0.28 + (nFine - 0.5) * 0.08;
+      const rVal = Math.min(252, Math.max(108, Math.round(rData[idx] * rMod)));
+      rData[idx] = rVal;
+      rData[idx + 1] = rVal;
+      rData[idx + 2] = rVal;
+    }
+  }
+  aCtx.putImageData(macroImg, 0, 0);
+  rCtx.putImageData(rMacroImg, 0, 0);
+
+  // Subtle vertical mineral & iron-oxide runoff streaks dripping from formwork seams
+  for (let i = 0; i < 44; i++) {
+    const sx = rand() * size;
+    const sy = Math.floor(rand() * boardCount) * boardH + 2;
+    const sw = 2.5 + rand() * 8.5;
+    const sh = 26 + rand() * 88;
+    const isRust = rand() > 0.62;
+    const streakGrad = aCtx.createLinearGradient(sx, sy, sx, sy + sh);
+    streakGrad.addColorStop(
+      0,
+      isRust ? "rgba(104, 72, 48, 0.18)" : "rgba(54, 52, 48, 0.16)",
+    );
+    streakGrad.addColorStop(
+      0.45,
+      isRust ? "rgba(92, 68, 50, 0.09)" : "rgba(62, 60, 56, 0.08)",
+    );
+    streakGrad.addColorStop(1, "rgba(70, 68, 64, 0)");
+    aCtx.fillStyle = streakGrad;
+    aCtx.fillRect(sx - sw * 0.5, sy, sw, sh);
+
+    const rStreak = rCtx.createLinearGradient(sx, sy, sx, sy + sh);
+    rStreak.addColorStop(0, "rgba(136, 136, 136, 0.18)");
+    rStreak.addColorStop(1, "rgba(200, 200, 200, 0)");
+    rCtx.fillStyle = rStreak;
+    rCtx.fillRect(sx - sw * 0.5, sy, sw, sh);
+  }
+
   // Moisture darkening & pale chalky efflorescence blotches
   for (let i = 0; i < 64; i++) {
     const cx = rand() * size;
@@ -431,101 +516,133 @@ export function createPavementTextures(): {
   rCtx.fillStyle = "#c4c4c4";
   rCtx.fillRect(0, 0, size, size);
 
-  // Subtle slab moisture & curing variation
-  for (let i = 0; i < 42; i++) {
-    const cx = rand() * size;
-    const cy = rand() * size;
-    const radius = 32 + rand() * 88;
-    const damp = rand() > 0.58;
+  // Multi-octave tileable curing variation + organic rain-damp puddle basins
+  // (blender-car-film / blender-film wet-road roughness masking: 0.06..0.14 puddles vs 0.78..0.92 dry)
+  const aImg = aCtx.getImageData(0, 0, size, size);
+  const hImg = hCtx.getImageData(0, 0, size, size);
+  const rImg = rCtx.getImageData(0, 0, size, size);
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    // Wheel-track lanes centered along v ≈ 0.26 and v ≈ 0.74
+    const trackA = Math.exp(-Math.pow((v - 0.26) / 0.095, 2));
+    const trackB = Math.exp(-Math.pow((v - 0.74) / 0.095, 2));
+    const wheelTrack = Math.min(1, trackA + trackB);
 
-    const aGrad = aCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    aGrad.addColorStop(
-      0,
-      damp ? "rgba(86, 85, 80, 0.14)" : "rgba(196, 194, 186, 0.11)",
-    );
-    aGrad.addColorStop(1, "rgba(157, 156, 150, 0)");
-    aCtx.fillStyle = aGrad;
-    aCtx.beginPath();
-    aCtx.arc(cx, cy, radius, 0, Math.PI * 2);
-    aCtx.fill();
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const macro = tileableFbm(u, v, 3, 4, 409);
+      const puddleField = tileableFbm(u, v, 2, 4, 881);
+      const micro = tileableValueNoise(u, v, 24, 919);
 
-    // Damp patches appear slightly lower roughness (subdued wet sheen)
-    const rGrad = rCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    rGrad.addColorStop(
-      0,
-      damp ? "rgba(116, 116, 116, 0.35)" : "rgba(228, 228, 228, 0.25)",
-    );
-    rGrad.addColorStop(1, "rgba(196, 196, 196, 0)");
-    rCtx.fillStyle = rGrad;
-    rCtx.beginPath();
-    rCtx.arc(cx, cy, radius, 0, Math.PI * 2);
-    rCtx.fill();
+      // Puddles pool preferentially along slight depressions & wheel tracks
+      const wetnessRaw = puddleField * 0.74 + wheelTrack * 0.22 + (micro - 0.5) * 0.08;
+      const dampMask = smoothstep01(Math.max(0, Math.min(1, (wetnessRaw - 0.46) / 0.24)));
+      const puddleMask = smoothstep01(Math.max(0, Math.min(1, (wetnessRaw - 0.62) / 0.14)));
+
+      const baseTone = 148 + (macro - 0.5) * 34 + (micro - 0.5) * 14;
+      const wheelDarken = 1 - wheelTrack * 0.13;
+      const dampDarken = 1 - dampMask * 0.24 - puddleMask * 0.18;
+      const rCol = Math.min(255, Math.max(24, Math.round((baseTone + 2) * wheelDarken * dampDarken)));
+      const gCol = Math.min(255, Math.max(24, Math.round(baseTone * wheelDarken * dampDarken)));
+      const bCol = Math.min(255, Math.max(24, Math.round((baseTone - 4) * wheelDarken * dampDarken)));
+
+      // Smooth water-leveled height inside puddles so normal map becomes mirror-flat
+      const dryHeight = 128 + (macro - 0.5) * 38 + (micro - 0.5) * 20;
+      const finalHeight = Math.round(dryHeight * (1 - puddleMask * 0.92) + 124 * (puddleMask * 0.92));
+
+      // Dry broom concrete ~218..236 (rough 0.85..0.92), wheel-track sheen ~155, wet puddles ~18..34 (0.07..0.13)
+      const dryRough = 216 + (1 - macro) * 22 - wheelTrack * 42;
+      const dampRough = dryRough * (1 - dampMask * 0.48);
+      const finalRough = Math.max(16, Math.min(248, Math.round(dampRough * (1 - puddleMask) + (20 + micro * 14) * puddleMask)));
+
+      const idx = (y * size + x) * 4;
+      aImg.data[idx] = rCol;
+      aImg.data[idx + 1] = gCol;
+      aImg.data[idx + 2] = bCol;
+      aImg.data[idx + 3] = 255;
+
+      hImg.data[idx] = finalHeight;
+      hImg.data[idx + 1] = finalHeight;
+      hImg.data[idx + 2] = finalHeight;
+      hImg.data[idx + 3] = 255;
+
+      rImg.data[idx] = finalRough;
+      rImg.data[idx + 1] = finalRough;
+      rImg.data[idx + 2] = finalRough;
+      rImg.data[idx + 3] = 255;
+    }
   }
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
 
-  // Fine horizontal broom-finish traction grooves
+  // Fine horizontal broom-finish traction grooves (attenuated over wet puddle sheen)
   for (let y = 0; y < size; y += 2) {
     const ridge = (rand() - 0.5) * 0.5 + Math.sin(y * 0.9) * 0.25;
-    const alpha = 0.08 + Math.abs(ridge) * 0.16;
+    const alpha = 0.06 + Math.abs(ridge) * 0.13;
     const isGroove = ridge < 0;
     aCtx.fillStyle = isGroove
-      ? `rgba(74, 72, 68, ${alpha})`
-      : `rgba(218, 216, 210, ${alpha * 0.7})`;
+      ? `rgba(68, 66, 62, ${alpha})`
+      : `rgba(216, 214, 208, ${alpha * 0.62})`;
     aCtx.fillRect(0, y, size, 1.2);
 
     hCtx.fillStyle = isGroove
-      ? `rgba(76, 76, 76, ${alpha * 1.9})`
-      : `rgba(194, 194, 194, ${alpha * 1.6})`;
+      ? `rgba(78, 78, 78, ${alpha * 1.65})`
+      : `rgba(190, 190, 190, ${alpha * 1.4})`;
     hCtx.fillRect(0, y, size, 1.2);
   }
 
   // Mineral sand & fine crushed aggregate speckle
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 6500; i++) {
     const px = rand() * size;
     const py = rand() * size;
     const s = rand() > 0.92 ? 2 : 1.1;
     const dark = rand() > 0.45;
     aCtx.fillStyle = dark
-      ? `rgba(60, 59, 56, ${0.1 + rand() * 0.18})`
-      : `rgba(224, 222, 216, ${0.08 + rand() * 0.16})`;
+      ? `rgba(56, 55, 52, ${0.09 + rand() * 0.16})`
+      : `rgba(222, 220, 214, ${0.07 + rand() * 0.14})`;
     aCtx.fillRect(px, py, s, s);
 
     hCtx.fillStyle = dark
-      ? `rgba(62, 62, 62, ${0.18 + rand() * 0.25})`
-      : `rgba(202, 202, 202, ${0.16 + rand() * 0.2})`;
+      ? `rgba(64, 64, 64, ${0.15 + rand() * 0.22})`
+      : `rgba(200, 200, 200, ${0.14 + rand() * 0.18})`;
     hCtx.fillRect(px, py, s, s);
 
     rCtx.fillStyle = dark
-      ? `rgba(230, 230, 230, ${0.18 + rand() * 0.2})`
-      : `rgba(155, 155, 155, ${0.12 + rand() * 0.15})`;
+      ? `rgba(228, 228, 228, ${0.12 + rand() * 0.15})`
+      : `rgba(148, 148, 148, ${0.08 + rand() * 0.12})`;
     rCtx.fillRect(px, py, s, s);
   }
 
-  // Saw-cut PCCP expansion & control joints
+  // Saw-cut PCCP expansion & control joints with dark elastomeric tar sealant
   const drawJointH = (jy: number, width: number) => {
-    aCtx.fillStyle = "rgba(44, 43, 40, 0.72)";
+    aCtx.fillStyle = "rgba(28, 28, 26, 0.84)";
     aCtx.fillRect(0, jy, size, width);
-    aCtx.fillStyle = "rgba(218, 215, 208, 0.28)";
-    aCtx.fillRect(0, jy + width, size, 1.5);
+    aCtx.fillStyle = "rgba(224, 220, 212, 0.30)";
+    aCtx.fillRect(0, jy + width, size, 1.6);
 
-    hCtx.fillStyle = "rgba(18, 18, 18, 0.95)";
+    hCtx.fillStyle = "rgba(14, 14, 14, 0.95)";
     hCtx.fillRect(0, jy, size, width);
-    hCtx.fillStyle = "rgba(190, 190, 190, 0.4)";
-    hCtx.fillRect(0, jy + width, size, 1.5);
+    hCtx.fillStyle = "rgba(196, 196, 196, 0.48)";
+    hCtx.fillRect(0, jy + width, size, 1.6);
 
-    rCtx.fillStyle = "rgba(240, 240, 240, 0.7)";
-    rCtx.fillRect(0, jy, size, width + 1);
+    // Elastomeric tar bead catches slight specular glint vs recessed dusty edge
+    rCtx.fillStyle = "rgba(96, 96, 96, 0.68)";
+    rCtx.fillRect(0, jy, size, width);
+    rCtx.fillStyle = "rgba(238, 238, 238, 0.55)";
+    rCtx.fillRect(0, jy + width, size, 1.5);
   };
 
   drawJointH(0, 3);
   drawJointH(size * 0.5, 2.5);
 
   // Longitudinal construction joint
-  aCtx.fillStyle = "rgba(48, 46, 42, 0.55)";
+  aCtx.fillStyle = "rgba(34, 33, 30, 0.68)";
   aCtx.fillRect(size * 0.5, 0, 2.5, size);
-  hCtx.fillStyle = "rgba(24, 24, 24, 0.88)";
+  hCtx.fillStyle = "rgba(20, 20, 20, 0.90)";
   hCtx.fillRect(size * 0.5, 0, 2.5, size);
-  rCtx.fillStyle = "rgba(238, 238, 238, 0.65)";
-  rCtx.fillRect(size * 0.5, 0, 3, size);
+  rCtx.fillStyle = "rgba(110, 110, 110, 0.62)";
+  rCtx.fillRect(size * 0.5, 0, 2.5, size);
 
   return {
     map: configureTexture(albedoCanvas, THREE.SRGBColorSpace, 8),
@@ -557,23 +674,26 @@ export function createSoilGravelTextures(): {
   const hImg = hCtx.createImageData(size, size);
   const rImg = rCtx.createImageData(size, size);
 
-  // Seamless tileable compacted laterite earth base via FBM
+  // Seamless tileable compacted laterite earth + damp drainage depressions via multi-octave FBM
   for (let y = 0; y < size; y++) {
     const v = y / size;
     for (let x = 0; x < size; x++) {
       const u = x / size;
       const macro = tileableFbm(u, v, 4, 4, 17);
+      const moisture = tileableFbm(u, v, 2, 3, 211);
       const micro = tileableValueNoise(u, v, 32, 71);
-      const blend = macro * 0.72 + micro * 0.28;
+      const blend = macro * 0.68 + micro * 0.32;
+      const dampTrough = smoothstep01(Math.max(0, Math.min(1, (0.44 - (macro * 0.6 + moisture * 0.4)) / 0.22)));
 
-      // Warm Philippine laterite earth palette blended with compacted slate soil
-      const r = Math.round(78 + blend * 44);
-      const g = Math.round(64 + blend * 36);
-      const b = Math.round(52 + blend * 28);
+      // Warm Philippine laterite earth palette blended with compacted slate soil & damp clay basins
+      const dampMul = 1 - dampTrough * 0.34;
+      const r = Math.round((76 + blend * 46) * dampMul);
+      const g = Math.round((62 + blend * 36) * dampMul);
+      const b = Math.round((50 + blend * 28) * dampMul);
 
-      const hVal = Math.round(72 + blend * 92);
-      // Slight moisture darkening in low troughs -> slightly lower roughness
-      const roughVal = Math.round(232 - (1 - macro) * 44);
+      const hVal = Math.round(70 + blend * 96 - dampTrough * 18);
+      // Damp clay basins catch subtle grazing sheen vs dry matte soil (~0.92)
+      const roughVal = Math.max(82, Math.min(246, Math.round(238 - (1 - macro) * 34 - dampTrough * 96)));
 
       const idx = (y * size + x) * 4;
       aImg.data[idx] = r;
@@ -738,15 +858,15 @@ export function createBrushedSteelTextures(): {
     if (x + len > size) rCtx.fillRect(0, y, x + len - size, 1);
   }
 
-  // Subtle cross-pass rolling mill oil variation for authentic galvanized steel
-  for (let i = 0; i < 28; i++) {
+  // Subtle cross-pass rolling mill oil & micro-oxidation roughness variation
+  for (let i = 0; i < 36; i++) {
     const cx = rand() * size;
     const cy = rand() * size;
-    const rad = 42 + rand() * 96;
+    const rad = 36 + rand() * 98;
     const rGrad = rCtx.createRadialGradient(cx, cy, 0, cx, cy, rad);
     rGrad.addColorStop(
       0,
-      rand() > 0.5 ? "rgba(182, 182, 182, 0.16)" : "rgba(74, 74, 74, 0.16)",
+      rand() > 0.48 ? "rgba(196, 196, 196, 0.19)" : "rgba(56, 56, 56, 0.20)",
     );
     rGrad.addColorStop(1, "rgba(110, 110, 110, 0)");
     rCtx.fillStyle = rGrad;
@@ -755,8 +875,16 @@ export function createBrushedSteelTextures(): {
     rCtx.fill();
   }
 
+  // Subtle architectural panel seam & chamfered bevel crease for razor-sharp edge catchlights
+  hCtx.fillStyle = "rgba(40, 40, 40, 0.45)";
+  hCtx.fillRect(0, 0, size, 2);
+  hCtx.fillStyle = "rgba(218, 218, 218, 0.35)";
+  hCtx.fillRect(0, 2, size, 1.5);
+  rCtx.fillStyle = "rgba(178, 178, 178, 0.42)";
+  rCtx.fillRect(0, 0, size, 3);
+
   return {
-    normalMap: buildNormalMapFromHeightCanvas(heightCanvas, 2.05, 8),
+    normalMap: buildNormalMapFromHeightCanvas(heightCanvas, 2.25, 8),
     roughnessMap: configureTexture(roughCanvas, THREE.NoColorSpace, 8),
   };
 }
@@ -783,12 +911,12 @@ export function createSolarPanelPbrTextures(): {
   const bCtx = bumpCanvas.getContext("2d")!;
   const rCtx = roughCanvas.getContext("2d")!;
 
-  // White/silver backsheet peeking through inter-cell channels
+  // White/silver backsheet peeking through inter-cell channels (higher roughness than glass wafers)
   ctx.fillStyle = "#c8d2de";
   ctx.fillRect(0, 0, width, height);
-  bCtx.fillStyle = "#a8a8a8";
+  bCtx.fillStyle = "#9e9e9e";
   bCtx.fillRect(0, 0, width, height);
-  rCtx.fillStyle = "#262626";
+  rCtx.fillStyle = "#888888";
   rCtx.fillRect(0, 0, width, height);
 
   const cols = 10;
@@ -846,18 +974,27 @@ export function createSolarPanelPbrTextures(): {
       ctx.fillStyle = g;
       ctx.fill();
 
-      // Slight crystalline roughness shift per wafer
-      const rVal = Math.round(28 + rand() * 14);
+      // Slight crystalline roughness shift per wafer (mirror-smooth AR glass ~0.06..0.11)
+      const rVal = Math.round(16 + rand() * 13);
       drawChamferCell(rCtx, x, y, cellW, cellH);
       rCtx.fillStyle = `rgb(${rVal}, ${rVal}, ${rVal})`;
       rCtx.fill();
 
       drawChamferCell(bCtx, x, y, cellW, cellH);
-      bCtx.fillStyle = "#c4c4c4";
+      bCtx.fillStyle = "#c8c8c8";
       bCtx.fill();
 
+      // Subtle diagonal monocrystalline AR sheen per wafer
+      const sheen = ctx.createLinearGradient(x, y, x + cellW, y + cellH * 0.65);
+      sheen.addColorStop(0, "rgba(112, 168, 240, 0.08)");
+      sheen.addColorStop(0.5, "rgba(180, 214, 255, 0.03)");
+      sheen.addColorStop(1, "rgba(12, 24, 52, 0.06)");
+      drawChamferCell(ctx, x, y, cellW, cellH);
+      ctx.fillStyle = sheen;
+      ctx.fill();
+
       // Fine horizontal collector fingers
-      ctx.strokeStyle = "rgba(182, 208, 238, 0.16)";
+      ctx.strokeStyle = "rgba(186, 214, 246, 0.19)";
       ctx.lineWidth = 0.8;
       for (let fy = y + 6; fy < y + cellH - 4; fy += 5.5) {
         ctx.beginPath();
@@ -866,38 +1003,45 @@ export function createSolarPanelPbrTextures(): {
         ctx.stroke();
       }
 
-      // 5 crisp metallic silver vertical busbars per wafer
+      // 5 crisp metallic silver vertical busbars per wafer (sharp specular glints)
       for (let b = 0; b < 5; b++) {
         const bx = x + cellW * (0.14 + b * 0.18);
-        ctx.fillStyle = "rgba(218, 228, 240, 0.72)";
-        ctx.fillRect(bx - 0.8, y, 1.6, cellH);
+        ctx.fillStyle = "rgba(232, 240, 250, 0.82)";
+        ctx.fillRect(bx - 0.85, y, 1.7, cellH);
 
-        bCtx.fillStyle = "#efefef";
+        bCtx.fillStyle = "#f4f4f4";
         bCtx.fillRect(bx - 1, y, 2, cellH);
 
-        rCtx.fillStyle = "#4c4c4c";
+        rCtx.fillStyle = "#222222";
         rCtx.fillRect(bx - 1, y, 2, cellH);
       }
 
-      // Subtle wafer edge bezel highlight
+      // Subtle wafer edge bezel highlight & recess AO
       drawChamferCell(ctx, x, y, cellW, cellH);
-      ctx.strokeStyle = "rgba(148, 178, 214, 0.24)";
+      ctx.strokeStyle = "rgba(156, 188, 226, 0.28)";
       ctx.lineWidth = 1;
       ctx.stroke();
     }
   }
 
   // Horizontal central half-cut busbar ribbon
-  ctx.fillStyle = "rgba(206, 218, 232, 0.82)";
+  ctx.fillStyle = "rgba(218, 228, 242, 0.88)";
   ctx.fillRect(pad, height * 0.5 - 3, innerW, 6);
-  bCtx.fillStyle = "#f2f2f2";
+  bCtx.fillStyle = "#f6f6f6";
   bCtx.fillRect(pad, height * 0.5 - 3, innerW, 6);
+  rCtx.fillStyle = "#262626";
+  rCtx.fillRect(pad, height * 0.5 - 3, innerW, 6);
+
+  // Subtle glass perimeter cavity shadow inside anodized aluminum bezel
+  ctx.strokeStyle = "rgba(8, 12, 20, 0.42)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(23, 23, width - 46, height - 46);
 
   // Anodized brushed aluminum outer perimeter frame
-  ctx.strokeStyle = "#b8c2ce";
+  ctx.strokeStyle = "#bcc6d2";
   ctx.lineWidth = 22;
   ctx.strokeRect(11, 11, width - 22, height - 22);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.36)";
   ctx.lineWidth = 2;
   ctx.strokeRect(21, 21, width - 42, height - 42);
 
@@ -905,7 +1049,7 @@ export function createSolarPanelPbrTextures(): {
   bCtx.lineWidth = 22;
   bCtx.strokeRect(11, 11, width - 22, height - 22);
 
-  rCtx.strokeStyle = "#5a5a5a";
+  rCtx.strokeStyle = "#484848";
   rCtx.lineWidth = 22;
   rCtx.strokeRect(11, 11, width - 22, height - 22);
 
@@ -1098,47 +1242,81 @@ export function createWindowGlowTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates an HDR PMREM environment map from a custom GLSL sky/studio dome
- * shader so clearcoat glass, PV modules, and brushed metals pick up natural
- * softbox or golden-hour dusk specular lobes.
+ * Generates an HDR PMREM environment map combining a physical Rayleigh/Mie sky
+ * or dark-basalt studio dome with programmatic multi-panel HDR Lightformer
+ * softbox ribbons (adapted from StudioLights) so glass curtain walls, brushed
+ * steel, anodized brass mullions, and monocrystalline PV panels catch crisp
+ * razor-edged architectural specular reflections.
  */
 export function createArchitecturalEnvMap(
   renderer: THREE.WebGLRenderer,
-  mode: "dusk" | "studio",
+  mode: "dusk" | "studio" | "golden",
 ): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
 
-  const domeGeo = new THREE.SphereGeometry(24, 48, 32);
+  const domeGeo = new THREE.SphereGeometry(28, 64, 40);
 
   const duskFrag = /* glsl */ `
     varying vec3 vDir;
+
+    float envHash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+
+    float envNoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(envHash(i), envHash(i + vec2(1.0, 0.0)), f.x),
+        mix(envHash(i + vec2(0.0, 1.0)), envHash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+
     void main() {
       vec3 d = normalize(vDir);
       float h = clamp(d.y, -1.0, 1.0);
       float up = max(h, 0.0);
 
-      // Deep twilight blue-hour zenith fading into dusty warm horizon
-      vec3 zenith = vec3(0.05, 0.095, 0.22);
-      vec3 midSky = vec3(0.16, 0.24, 0.40);
-      vec3 horizon = vec3(1.02, 0.46, 0.21);
-      vec3 sky = mix(midSky, zenith, pow(up, 0.56));
+      // Physical Rayleigh twilight gradient: deep cerulean zenith -> atmospheric slate -> warm horizon
+      vec3 zenith = vec3(0.036, 0.082, 0.215);
+      vec3 midSky = vec3(0.145, 0.245, 0.435);
+      vec3 horizon = vec3(1.16, 0.50, 0.21);
+      vec3 sky = mix(midSky, zenith, pow(up, 0.54));
       sky = mix(horizon, sky, smoothstep(-0.02, 0.34, h));
 
-      // Golden-hour solar Mie lobe & crisp HDR disc highlight for AgX + Bloom
-      vec3 sunDir = normalize(vec3(0.68, 0.18, -0.71));
+      // Exponential Mie horizon scatter band for warm dusk rim glow
+      float horizonScatter = exp(-up * 7.2);
+      sky += vec3(0.72, 0.34, 0.14) * horizonScatter * 0.55;
+
+      // Golden-hour solar Mie aureole & razor-crisp HDR solar disc for AgX + selective Bloom
+      vec3 sunDir = normalize(vec3(0.68, 0.19, -0.71));
       float sunDot = max(dot(d, sunDir), 0.0);
-      sky += vec3(4.6, 2.15, 0.88) * pow(sunDot, 8.5) * 0.78;
-      sky += vec3(10.5, 6.2, 3.2) * pow(sunDot, 76.0);
+      sky += vec3(5.2, 2.35, 0.92) * pow(sunDot, 9.5) * 0.82;
+      sky += vec3(14.5, 8.4, 4.2) * pow(sunDot, 96.0);
 
-      // Opposite cool twilight fill softbox for balanced architectural rims
-      vec3 coolDir = normalize(vec3(-0.62, 0.42, 0.66));
+      // High-altitude sunlit cirrus ribbons so upward-facing glass & wet puddles show organic sky breakup
+      if (h > 0.04) {
+        vec2 cUv = d.xz / (h + 0.22);
+        float c = envNoise(cUv * 1.4) * 0.65 + envNoise(cUv * 3.1 + vec2(4.2, 1.7)) * 0.35;
+        float cloudBand = smoothstep(0.48, 0.82, c) * smoothstep(0.04, 0.26, h) * (1.0 - smoothstep(0.65, 0.98, h));
+        vec3 cloudCol = mix(vec3(0.24, 0.34, 0.52), vec3(1.45, 0.78, 0.42), pow(sunDot, 2.4));
+        sky = mix(sky, cloudCol, cloudBand * 0.42);
+      }
+
+      // Cool zenith sky fill opposite the sun for balanced architectural separation
+      vec3 coolDir = normalize(vec3(-0.62, 0.46, 0.64));
       float coolDot = max(dot(d, coolDir), 0.0);
-      sky += vec3(0.75, 1.12, 1.72) * pow(coolDot, 4.8) * 1.05;
+      sky += vec3(0.82, 1.24, 1.95) * pow(coolDot, 4.4) * 1.1;
 
-      // Ground hemisphere with subtle warm city bounce fading into obsidian
-      vec3 ground = mix(vec3(0.06, 0.07, 0.10), vec3(0.30, 0.20, 0.14), smoothstep(-0.42, 0.0, h));
+      // Ground hemisphere: warm city horizon bounce strip fading into wet twilight obsidian
+      float groundFade = smoothstep(-0.44, 0.0, h);
+      vec3 ground = mix(vec3(0.042, 0.052, 0.082), vec3(0.42, 0.25, 0.15), groundFade);
+      float bounceBand = smoothstep(-0.14, 0.0, h) * (1.0 - smoothstep(0.0, 0.06, h));
       vec3 col = h >= 0.0 ? sky : ground;
+      col += vec3(0.55, 0.28, 0.14) * bounceBand * 0.45;
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -1151,32 +1329,17 @@ export function createArchitecturalEnvMap(
       float h = clamp(d.y, -1.0, 1.0);
 
       // Dramatic dark-basalt architectural museum dome for maquette contrast
-      vec3 ground = vec3(0.035, 0.04, 0.052);
-      vec3 horizon = vec3(0.075, 0.088, 0.112);
-      vec3 zenith = vec3(0.045, 0.058, 0.088);
+      vec3 ground = vec3(0.032, 0.038, 0.050);
+      vec3 horizon = vec3(0.072, 0.086, 0.110);
+      vec3 zenith = vec3(0.042, 0.056, 0.086);
       vec3 col = h >= 0.0
         ? mix(horizon, zenith, pow(h, 0.65))
         : mix(horizon, ground, 1.0 - smoothstep(-0.5, 0.0, h));
 
-      // Overhead crisp HDR rectangular museum track softbox (peaks > 6 for AgX glints)
-      vec3 boxTop = abs(d / max(d.y, 0.14));
-      float topMask = step(0.0, d.y) * (1.0 - smoothstep(0.62, 0.92, max(boxTop.x, boxTop.z)));
-      col += vec3(6.2, 5.75, 5.1) * topMask * 0.85;
-
-      // Warm architectural tungsten key softbox strip
-      vec3 keyDir = normalize(vec3(0.72, 0.44, 0.54));
-      float keyDot = max(dot(d, keyDir), 0.0);
-      col += vec3(5.6, 4.65, 3.65) * smoothstep(0.8, 0.94, keyDot);
-
-      // Cool steel daylight rim strip for crisp sapphire PV & glass ribbons
-      vec3 fillDir = normalize(vec3(-0.78, 0.34, -0.52));
-      float fillDot = max(dot(d, fillDir), 0.0);
-      col += vec3(2.15, 2.75, 3.65) * smoothstep(0.74, 0.93, fillDot);
-
       // Secondary lower cool glass reflection kicker on front-left quadrant
       vec3 sideDir = normalize(vec3(-0.66, 0.18, 0.72));
       float sideDot = max(dot(d, sideDir), 0.0);
-      col += vec3(1.15, 1.48, 2.0) * pow(sideDot, 10.0) * 0.9;
+      col += vec3(1.15, 1.48, 2.0) * pow(sideDot, 10.0) * 0.85;
 
       // Subtle warm amber/copper bounce rim for rebar & anodized edge separation
       vec3 rimDir = normalize(vec3(0.46, -0.06, -0.88));
@@ -1190,6 +1353,7 @@ export function createArchitecturalEnvMap(
   const domeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
+    toneMapped: false,
     vertexShader: /* glsl */ `
       varying vec3 vDir;
       void main() {
@@ -1197,14 +1361,165 @@ export function createArchitecturalEnvMap(
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
-    fragmentShader: mode === "dusk" ? duskFrag : studioFrag,
+    fragmentShader: mode === "studio" ? studioFrag : duskFrag,
   });
 
   const dome = new THREE.Mesh(domeGeo, domeMat);
   envScene.add(dome);
 
-  const renderTarget = pmrem.fromScene(envScene, mode === "dusk" ? 0.025 : 0.02);
+  // Programmatic HDR Lightformer softbox strips (adapted from gsap_macbook_landing StudioLights)
+  const lightformerVert = /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `;
 
+  const lightformerFrag = /* glsl */ `
+    uniform vec3 uColor;
+    uniform float uIntensity;
+    uniform float uFeather;
+    varying vec2 vUv;
+    void main() {
+      float fx = smoothstep(0.0, uFeather, vUv.x) * (1.0 - smoothstep(1.0 - uFeather, 1.0, vUv.x));
+      float fy = smoothstep(0.0, uFeather, vUv.y) * (1.0 - smoothstep(1.0 - uFeather, 1.0, vUv.y));
+      float mask = fx * fy;
+      // Subtle softbox diffuser hotspot falloff toward corners
+      vec2 centered = (vUv - 0.5) * 2.0;
+      float core = 1.0 - 0.24 * dot(centered, centered);
+      gl_FragColor = vec4(uColor * uIntensity * mask * max(core, 0.35), 1.0);
+    }
+  `;
+
+  const lightformerResources: Array<{ geo: THREE.BufferGeometry; mat: THREE.Material }> = [];
+
+  const addLightformer = (cfg: {
+    pos: [number, number, number];
+    scale: [number, number];
+    rotY?: number;
+    rotX?: number;
+    lookAtOrigin?: boolean;
+    color: [number, number, number];
+    intensity: number;
+    feather?: number;
+  }) => {
+    const geo = new THREE.PlaneGeometry(cfg.scale[0], cfg.scale[1]);
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      uniforms: {
+        uColor: { value: new THREE.Vector3(...cfg.color) },
+        uIntensity: { value: cfg.intensity },
+        uFeather: { value: cfg.feather ?? 0.12 },
+      },
+      vertexShader: lightformerVert,
+      fragmentShader: lightformerFrag,
+    });
+    const panel = new THREE.Mesh(geo, mat);
+    panel.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+    if (cfg.lookAtOrigin) {
+      panel.lookAt(0, 0, 0);
+    } else {
+      if (cfg.rotX !== undefined) panel.rotation.x = cfg.rotX;
+      if (cfg.rotY !== undefined) panel.rotation.y = cfg.rotY;
+    }
+    envScene.add(panel);
+    lightformerResources.push({ geo, mat });
+  };
+
+  if (mode === "dusk" || mode === "golden") {
+    const isGolden = mode === "golden";
+    // 1. Key warm architectural softbox ribbon (StudioLights [-10, 5, -5] rotY π/2, high HDR)
+    addLightformer({
+      pos: [-10, 5.2, -5],
+      scale: [11, 5.5],
+      rotY: Math.PI * 0.5,
+      color: isGolden ? [1.0, 0.72, 0.36] : [1.0, 0.58, 0.28],
+      intensity: isGolden ? 10.2 : 8.6,
+      feather: 0.14,
+    });
+    // 2. Opposing cool skylight rim strip (StudioLights [10, 0, 1] rotY -π/2, high HDR)
+    addLightformer({
+      pos: [10, 2.2, 1.2],
+      scale: [11, 6.2],
+      rotY: -Math.PI * 0.5,
+      color: isGolden ? [0.58, 0.76, 1.0] : [0.38, 0.64, 1.0],
+      intensity: isGolden ? 6.4 : 7.4,
+      feather: 0.15,
+    });
+    // 3. Rear/overhead crown fill ribbon (StudioLights [0, 5, -9], soft architectural lift)
+    addLightformer({
+      pos: [0, 6.4, -9.5],
+      scale: [12, 4.2],
+      lookAtOrigin: true,
+      color: [0.68, 0.82, 1.0],
+      intensity: 2.6,
+      feather: 0.18,
+    });
+    // 4. Overhead cool-white zenith strip for crisp rooftop solar PV & clearcoat reflections
+    addLightformer({
+      pos: [0, 13.5, 1.5],
+      scale: [14, 4.8],
+      rotX: Math.PI * 0.5,
+      color: [0.72, 0.85, 1.0],
+      intensity: 3.2,
+      feather: 0.16,
+    });
+    // 5. Warm horizon bounce strip for underside slab-edge & mullion separation
+    addLightformer({
+      pos: [4.5, -1.2, 11.5],
+      scale: [16, 2.2],
+      lookAtOrigin: true,
+      color: [1.0, 0.52, 0.24],
+      intensity: 1.9,
+      feather: 0.2,
+    });
+  } else {
+    // Studio museum multi-Lightformer rig (exact StudioLights proportions on dark basalt dome)
+    addLightformer({
+      pos: [-10, 5, -5],
+      scale: [10, 6],
+      rotY: Math.PI * 0.5,
+      color: [1.0, 0.84, 0.66],
+      intensity: 8.8,
+      feather: 0.12,
+    });
+    addLightformer({
+      pos: [10, 0.6, 1],
+      scale: [10, 6],
+      rotY: -Math.PI * 0.5,
+      color: [0.58, 0.78, 1.0],
+      intensity: 7.6,
+      feather: 0.12,
+    });
+    addLightformer({
+      pos: [0, 5.2, -9],
+      scale: [10, 4.5],
+      lookAtOrigin: true,
+      color: [0.85, 0.90, 1.0],
+      intensity: 2.4,
+      feather: 0.16,
+    });
+    addLightformer({
+      pos: [0, 12.5, 0],
+      scale: [11, 5.5],
+      rotX: Math.PI * 0.5,
+      color: [1.0, 0.93, 0.84],
+      intensity: 6.4,
+      feather: 0.12,
+    });
+  }
+
+  const renderTarget = pmrem.fromScene(envScene, mode === "dusk" ? 0.018 : 0.016);
+
+  for (const item of lightformerResources) {
+    item.geo.dispose();
+    item.mat.dispose();
+  }
   domeGeo.dispose();
   domeMat.dispose();
   pmrem.dispose();
@@ -1212,16 +1527,53 @@ export function createArchitecturalEnvMap(
   return renderTarget.texture;
 }
 
+export interface ElevationScanUniforms {
+  uScanY: { value: number };
+  uScanHalfHeight: { value: number };
+  uScanStrength: { value: number };
+  uScanTime: { value: number };
+}
+
+export interface StructuralResponseUniforms {
+  uModalDrift: { value: THREE.Vector2 };
+  uWaveOriginY: { value: number };
+  uWaveAge: { value: number };
+  uWaveAmp: { value: number };
+}
+
 export interface ArchitecturalWeatheringOptions {
   groundY?: number;
   dampHeight?: number;
   rainStrength?: number;
+  /** World-space reflective puddle intensity on upward-facing surfaces (0..1). */
+  puddleStrength?: number;
+  /** World-space macro tiling-breakup spatial frequency (default 0.16). */
+  macroScale?: number;
+  /** Subtle warm iron-oxide / mineral runoff tint along vertical faces (0..1). */
+  rustStrength?: number;
+  /** Subtle world-space under-slab/cavity darkening (0..1). */
+  cavityStrength?: number;
+  /** Enables animated capillary wind ripples in upward-facing puddles (driven via material.userData.awUniforms). */
+  animatedRipples?: boolean;
+  /** Adds crisp architectural board-formed concrete lift lines & tie-hole AO on vertical walls. */
+  formworkRelief?: boolean;
+  /** Optional shared elevation laser-datum highlight uniforms. */
+  scanUniforms?: ElevationScanUniforms;
+  /** Optional shared Euler-Bernoulli cantilever modal sway & structural shear-wave uniforms. */
+  structuralUniforms?: StructuralResponseUniforms;
+}
+
+export interface ArchitecturalWeatheringUniforms {
+  uAwTime: { value: number };
+  uAwGust: { value: number };
 }
 
 /**
- * Injects subtle world-space grime, vertical rain-streak darkening, and
- * ground-level capillary dampness (darker albedo + lower roughness) onto a
- * MeshStandardMaterial or MeshPhysicalMaterial via onBeforeCompile.
+ * Injects world-space multi-octave macro albedo/roughness breakup (eliminating
+ * CG tiling), vertical rain & mineral/rust runoff streaks, ground-level capillary
+ * dampness, cavity/soffit darkening, concrete grazing backscatter sheen, porous
+ * wet meniscus darkening, fine world-space mineral grain, and optional animated
+ * capillary wind ripples inside puddles via onBeforeCompile.
  */
 export function applyArchitecturalWeathering(
   material: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
@@ -1230,25 +1582,95 @@ export function applyArchitecturalWeathering(
   const groundY = opts?.groundY ?? 0;
   const dampHeight = Math.max(0.05, opts?.dampHeight ?? 1.4);
   const rainStrength = Math.max(0, Math.min(1, opts?.rainStrength ?? 0.35));
+  const puddleStrength = Math.max(0, Math.min(1, opts?.puddleStrength ?? 0));
+  const macroScale = Math.max(0.02, opts?.macroScale ?? 0.16);
+  const rustStrength = Math.max(0, Math.min(1, opts?.rustStrength ?? 0.24));
+  const cavityStrength = Math.max(0, Math.min(1, opts?.cavityStrength ?? 0.22));
+  const animatedRipples = Boolean(opts?.animatedRipples);
+  const formworkRelief = Boolean(opts?.formworkRelief);
+  const scanUniforms = opts?.scanUniforms;
+  const structuralUniforms = opts?.structuralUniforms;
 
-  const cacheKey = `aw-v1-${groundY.toFixed(2)}-${dampHeight.toFixed(2)}-${rainStrength.toFixed(2)}`;
+  const awUniforms: ArchitecturalWeatheringUniforms = {
+    uAwTime: { value: 0 },
+    uAwGust: { value: 0 },
+  };
+  material.userData.awUniforms = awUniforms;
+
+  const cacheKey = [
+    "aw-v5",
+    groundY.toFixed(2),
+    dampHeight.toFixed(2),
+    rainStrength.toFixed(2),
+    puddleStrength.toFixed(2),
+    macroScale.toFixed(2),
+    rustStrength.toFixed(2),
+    cavityStrength.toFixed(2),
+    animatedRipples ? "rip1" : "rip0",
+    formworkRelief ? "fw1" : "fw0",
+    scanUniforms ? "scan1" : "scan0",
+    structuralUniforms ? "struct1" : "struct0",
+  ].join("-");
   material.customProgramCacheKey = () => cacheKey;
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uAwGroundY = { value: groundY };
     shader.uniforms.uAwDampHeight = { value: dampHeight };
     shader.uniforms.uAwRainStrength = { value: rainStrength };
+    shader.uniforms.uAwPuddleStrength = { value: puddleStrength };
+    shader.uniforms.uAwMacroScale = { value: macroScale };
+    shader.uniforms.uAwRustStrength = { value: rustStrength };
+    shader.uniforms.uAwCavityStrength = { value: cavityStrength };
+    shader.uniforms.uAwRipples = { value: animatedRipples ? 1.0 : 0.0 };
+    shader.uniforms.uAwFormwork = { value: formworkRelief ? 1.0 : 0.0 };
+    shader.uniforms.uAwTime = awUniforms.uAwTime;
+    shader.uniforms.uAwGust = awUniforms.uAwGust;
+    if (scanUniforms) {
+      shader.uniforms.uAwScanY = scanUniforms.uScanY;
+      shader.uniforms.uAwScanHalf = scanUniforms.uScanHalfHeight;
+      shader.uniforms.uAwScanStrength = scanUniforms.uScanStrength;
+      shader.uniforms.uAwScanTime = scanUniforms.uScanTime;
+    }
+    if (structuralUniforms) {
+      shader.uniforms.uAwModalDrift = structuralUniforms.uModalDrift;
+      shader.uniforms.uAwWaveOriginY = structuralUniforms.uWaveOriginY;
+      shader.uniforms.uAwWaveAge = structuralUniforms.uWaveAge;
+      shader.uniforms.uAwWaveAmp = structuralUniforms.uWaveAmp;
+    }
 
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         /* glsl */ `#include <common>
+${structuralUniforms ? "uniform vec2 uAwModalDrift;" : ""}
 varying vec3 vAwWorldPos;
 varying vec3 vAwWorldNormal;`,
-      )
-      .replace(
-        "#include <worldpos_vertex>",
-        /* glsl */ `#include <worldpos_vertex>
+      );
+
+    if (structuralUniforms) {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <project_vertex>",
+        /* glsl */ `vec4 awModalWp = vec4( transformed, 1.0 );
+#ifdef USE_BATCHING
+  awModalWp = batchingMatrix * awModalWp;
+#endif
+#ifdef USE_INSTANCING
+  awModalWp = instanceMatrix * awModalWp;
+#endif
+awModalWp = modelMatrix * awModalWp;
+if (awModalWp.y > 0.05) {
+  float awModeH = clamp(awModalWp.y / 35.0, 0.0, 1.25);
+  float awPhi = awModeH * awModeH * (1.5 - 0.33 * awModeH);
+  awModalWp.xz += uAwModalDrift * awPhi;
+}
+vec4 mvPosition = viewMatrix * awModalWp;
+gl_Position = projectionMatrix * mvPosition;`,
+      );
+    }
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <worldpos_vertex>",
+      /* glsl */ `#include <worldpos_vertex>
 vec4 awWorldPos = vec4( transformed, 1.0 );
 vec3 awWorldN = objectNormal;
 #ifdef USE_BATCHING
@@ -1260,9 +1682,17 @@ vec3 awWorldN = objectNormal;
   awWorldN = mat3( instanceMatrix ) * awWorldN;
 #endif
 awWorldPos = modelMatrix * awWorldPos;
+${
+  structuralUniforms
+    ? `if (awWorldPos.y > 0.05) {
+  float awModeH2 = clamp(awWorldPos.y / 35.0, 0.0, 1.25);
+  awWorldPos.xz += uAwModalDrift * (awModeH2 * awModeH2 * (1.5 - 0.33 * awModeH2));
+}`
+    : ""
+}
 vAwWorldPos = awWorldPos.xyz;
 vAwWorldNormal = normalize( mat3( modelMatrix ) * awWorldN );`,
-      );
+    );
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -1271,6 +1701,29 @@ vAwWorldNormal = normalize( mat3( modelMatrix ) * awWorldN );`,
 uniform float uAwGroundY;
 uniform float uAwDampHeight;
 uniform float uAwRainStrength;
+uniform float uAwPuddleStrength;
+uniform float uAwMacroScale;
+uniform float uAwRustStrength;
+uniform float uAwCavityStrength;
+uniform float uAwRipples;
+uniform float uAwFormwork;
+uniform float uAwTime;
+uniform float uAwGust;
+${
+  scanUniforms
+    ? `uniform float uAwScanY;
+uniform float uAwScanHalf;
+uniform float uAwScanStrength;
+uniform float uAwScanTime;`
+    : ""
+}
+${
+  structuralUniforms
+    ? `uniform float uAwWaveOriginY;
+uniform float uAwWaveAge;
+uniform float uAwWaveAmp;`
+    : ""
+}
 varying vec3 vAwWorldPos;
 varying vec3 vAwWorldNormal;
 
@@ -1287,28 +1740,394 @@ float awNoise(vec2 p) {
   float c = awHash(i + vec2(0.0, 1.0));
   float d = awHash(i + vec2(1.0, 1.0));
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float awFbm(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 3; i++) {
+    v += amp * awNoise(p);
+    p = rot * p * 2.03 + vec2(13.7, 29.3);
+    amp *= 0.5;
+  }
+  return v;
 }`,
       )
       .replace(
         "#include <color_fragment>",
         /* glsl */ `#include <color_fragment>
 float awWallMask = 1.0 - smoothstep(0.45, 0.85, abs(vAwWorldNormal.y));
+float awUpMask = smoothstep(0.58, 0.88, vAwWorldNormal.y);
+float awSoffitMask = 1.0 - smoothstep(-0.25, 0.35, vAwWorldNormal.y);
 float awGroundDist = max(0.0, vAwWorldPos.y - uAwGroundY);
-float awDamp = (1.0 - smoothstep(0.0, uAwDampHeight, awGroundDist));
-float awMacro = awNoise(vAwWorldPos.xz * 0.45 + vAwWorldPos.y * 0.18);
-float awStreak = awNoise(vec2((vAwWorldPos.x + vAwWorldPos.z) * 2.8, vAwWorldPos.y * 0.28));
-float awFineStreak = awNoise(vec2((vAwWorldPos.x - vAwWorldPos.z) * 6.5, vAwWorldPos.y * 0.55));
-float awRain = smoothstep(0.32, 0.86, awStreak * 0.65 + awFineStreak * 0.35) * awWallMask * uAwRainStrength;
-float awGrime = mix(0.92, 1.05, awMacro) * (1.0 - awRain * 0.32);
-float awWetDarken = 1.0 - awDamp * (0.18 + 0.12 * awMacro);
-diffuseColor.rgb *= awGrime * awWetDarken;`,
+float awDamp = 1.0 - smoothstep(0.0, uAwDampHeight, awGroundDist);
+
+// Multi-octave world-space macro breakup (eliminates repetitive CG UV tiling)
+vec2 awMacroCoord = vAwWorldPos.xz * uAwMacroScale + vec2(vAwWorldPos.y * (uAwMacroScale * 0.72), -vAwWorldPos.y * (uAwMacroScale * 0.44));
+float awMacro = awFbm(awMacroCoord);
+float awMidDetail = awNoise(vAwWorldPos.xz * (uAwMacroScale * 3.1) + vAwWorldPos.y * 0.42);
+float awMicroGrain = awNoise(vAwWorldPos.xz * 7.8 + vec2(vAwWorldPos.y * 4.3, -vAwWorldPos.y * 3.1));
+
+// Dual-frequency vertical rain streaks & mineral/iron-oxide runoff
+float awStreak = awNoise(vec2((vAwWorldPos.x + vAwWorldPos.z) * 2.6, vAwWorldPos.y * 0.24));
+float awFineStreak = awNoise(vec2((vAwWorldPos.x - vAwWorldPos.z) * 6.4, vAwWorldPos.y * 0.52));
+float awRain = smoothstep(0.30, 0.86, awStreak * 0.62 + awFineStreak * 0.38) * awWallMask * uAwRainStrength;
+float awRustMask = smoothstep(0.56, 0.88, awStreak * 0.55 + awMidDetail * 0.45) * awRain * uAwRustStrength;
+
+// World-space porous wet meniscus rim + mirror-smooth reflective puddle darkening
+float awPuddleNoise = awFbm(vAwWorldPos.xz * 0.14 + vec2(5.2, -3.7));
+float awMeniscus = smoothstep(0.42, 0.54, awPuddleNoise) * (1.0 - smoothstep(0.54, 0.66, awPuddleNoise)) * awUpMask * uAwPuddleStrength;
+float awPuddle = smoothstep(0.50, 0.70, awPuddleNoise) * awUpMask * uAwPuddleStrength;
+
+// Subtle warm/cool mineral tone shift + cavity/under-slab darkening + fine grain
+vec3 awToneShift = mix(vec3(0.95, 0.97, 1.02), vec3(1.04, 1.00, 0.95), awMidDetail);
+float awGrime = mix(0.87, 1.08, awMacro) * (1.0 - awRain * 0.30) * mix(0.95, 1.05, awMicroGrain);
+float awCavity = 1.0 - awSoffitMask * (0.14 + 0.14 * (1.0 - awMacro)) * uAwCavityStrength;
+float awWetDarken = (1.0 - awDamp * (0.20 + 0.12 * awMacro)) * (1.0 - awMeniscus * 0.24) * (1.0 - awPuddle * 0.38);
+
+diffuseColor.rgb *= awToneShift * awGrime * awCavity * awWetDarken;
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.76, 0.56, 0.42), awRustMask);
+
+// Architectural board-formed concrete pour lift joints (every 1.24m) & recessed tie-rod cone AO
+if (uAwFormwork > 0.5 && awWallMask > 0.1) {
+  float liftFy = fract(vAwWorldPos.y / 1.24);
+  float liftSeam = 1.0 - smoothstep(0.0, 0.032, min(liftFy, 1.0 - liftFy));
+  float uTangent = abs(vAwWorldNormal.z) > 0.5 ? vAwWorldPos.x : vAwWorldPos.z;
+  vec2 tieCell = vec2(fract(uTangent / 0.92) - 0.5, fract(vAwWorldPos.y / 0.62) - 0.5);
+  float tieDist = length(tieCell * vec2(0.92, 0.62));
+  float tieHole = 1.0 - smoothstep(0.018, 0.048, tieDist);
+  diffuseColor.rgb *= 1.0 - (liftSeam * 0.24 + tieHole * 0.38) * awWallMask;
+}
+
+// Velvety grazing backscatter sheen on dry matte concrete/masonry (prevents plastic flatness)
+vec3 awViewDir = normalize(cameraPosition - vAwWorldPos);
+float awGrazing = pow(1.0 - max(dot(normalize(vAwWorldNormal), awViewDir), 0.0), 3.0);
+diffuseColor.rgb *= 1.0 + awGrazing * 0.14 * (1.0 - awPuddle) * (0.7 + 0.3 * awMicroGrain);`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         /* glsl */ `#include <roughnessmap_fragment>
 float awRDamp = 1.0 - smoothstep(0.0, uAwDampHeight, max(0.0, vAwWorldPos.y - uAwGroundY));
-float awRMacro = awNoise(vAwWorldPos.xz * 0.55 + vAwWorldPos.y * 0.15);
-roughnessFactor = clamp(roughnessFactor * (1.0 - awRDamp * 0.34 * (0.55 + 0.45 * awRMacro)), 0.08, 1.0);`,
+float awRUpMask = smoothstep(0.58, 0.88, vAwWorldNormal.y);
+float awRMacro = awFbm(vAwWorldPos.xz * (uAwMacroScale * 1.15) + vec2(vAwWorldPos.y * 0.18, 2.7));
+float awRMicro = awNoise(vAwWorldPos.xz * 7.8 + vec2(vAwWorldPos.y * 4.3, -vAwWorldPos.y * 3.1));
+float awRPuddleNoise = awFbm(vAwWorldPos.xz * 0.14 + vec2(5.2, -3.7));
+float awRMeniscus = smoothstep(0.42, 0.54, awRPuddleNoise) * (1.0 - smoothstep(0.54, 0.66, awRPuddleNoise)) * awRUpMask * uAwPuddleStrength;
+float awRPuddle = smoothstep(0.50, 0.70, awRPuddleNoise) * awRUpMask * uAwPuddleStrength;
+
+// Break up uniform CG roughness across large expanses + crystalline quartz micro-sparkle, drop smoothly in meniscus/puddles
+float awQuartzGlint = step(0.965, awHash(floor(vAwWorldPos.xz * 48.0 + vAwWorldPos.y * 31.0)));
+float awRoughMod = mix(0.84, 1.16, awRMacro) * mix(0.92, 1.08, awRMicro) * (1.0 - awRDamp * 0.36 * (0.55 + 0.45 * awRMacro)) * (1.0 - awQuartzGlint * 0.38);
+float awBaseRough = clamp(roughnessFactor * awRoughMod * (1.0 - awRMeniscus * 0.42), 0.08, 1.0);
+roughnessFactor = mix(awBaseRough, 0.032, awRPuddle);`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        /* glsl */ `#include <normal_fragment_maps>
+if (uAwRipples > 0.5 && uAwTime > 0.0) {
+  float awNRUp = smoothstep(0.58, 0.88, vAwWorldNormal.y);
+  float awNPuddle = smoothstep(0.50, 0.70, awFbm(vAwWorldPos.xz * 0.14 + vec2(5.2, -3.7))) * awNRUp * uAwPuddleStrength;
+  if (awNPuddle > 0.05) {
+    vec2 awRipUv = vAwWorldPos.xz;
+    float awGustBoost = 0.75 + uAwGust * 1.15;
+    vec2 w1 = awRipUv * 2.8 + vec2(uAwTime * 1.9, uAwTime * 0.85);
+    vec2 w2 = awRipUv * 5.7 - vec2(uAwTime * 2.6, -uAwTime * 1.45);
+    float dhx = (cos(w1.x + sin(w1.y) * 0.8) * 0.014 + cos(w2.x - w2.y * 0.6) * 0.008) * awGustBoost * awNPuddle;
+    float dhz = (cos(w1.y + sin(w1.x) * 0.7) * 0.014 + sin(w2.y + w2.x * 0.5) * 0.008) * awGustBoost * awNPuddle;
+    vec3 awRipWorld = vec3(dhx, 0.0, dhz);
+    normal = normalize(normal + mat3(viewMatrix) * awRipWorld);
+  }
+}`,
+      );
+    if (scanUniforms || structuralUniforms) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        /* glsl */ `#include <emissivemap_fragment>
+${
+  scanUniforms
+    ? `if (uAwScanStrength > 0.005) {
+  float awScanDist = abs(vAwWorldPos.y - uAwScanY);
+  float awScanBand = 1.0 - smoothstep(uAwScanHalf * 0.55, uAwScanHalf, awScanDist);
+  float awScanLine = 1.0 - smoothstep(0.0, 0.09, awScanDist);
+  float awScanFres = pow(1.0 - max(dot(normalize(vAwWorldNormal), normalize(cameraPosition - vAwWorldPos)), 0.0), 2.2);
+  float awScanPulse = 0.82 + 0.18 * sin(uAwScanTime * 3.2 + (vAwWorldPos.x + vAwWorldPos.z) * 0.45);
+  totalEmissiveRadiance += vec3(1.15, 0.46, 0.16) * (awScanBand * (0.12 + awScanFres * 0.34) + awScanLine * 0.78) * awScanPulse * uAwScanStrength;
+}`
+    : ""
+}
+${
+  structuralUniforms
+    ? `if (uAwWaveAmp > 0.005 && uAwWaveAge >= 0.0 && uAwWaveAge < 2.6) {
+  float awWaveFront = abs(vAwWorldPos.y - uAwWaveOriginY) - uAwWaveAge * 28.0;
+  float awWaveEnv = exp(-abs(awWaveFront) * 0.95) * exp(-uAwWaveAge * 1.35) * uAwWaveAmp;
+  float awWaveFres = 0.35 + 0.65 * pow(1.0 - max(dot(normalize(vAwWorldNormal), normalize(cameraPosition - vAwWorldPos)), 0.0), 1.8);
+  totalEmissiveRadiance += vec3(1.25, 0.56, 0.18) * awWaveEnv * awWaveFres * 0.85;
+}`
+    : ""
+}`,
+      );
+    }
+  };
+
+  material.needsUpdate = true;
+}
+
+/**
+ * Injects extruded directional brushed-metal anisotropy, bolted splice-plate
+ * cavity darkening at structural intervals, cantilever modal drift, elevation
+ * laser-datum scan glow, and propagating structural shear-wave stress glow.
+ */
+export function applyAnisotropicMetalShader(
+  material: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
+  opts?: {
+    spliceInterval?: number;
+    brushScale?: number;
+    scanUniforms?: ElevationScanUniforms;
+    structuralUniforms?: StructuralResponseUniforms;
+  },
+): void {
+  const spliceInterval = Math.max(0.5, opts?.spliceInterval ?? 4.96);
+  const brushScale = Math.max(4.0, opts?.brushScale ?? 38.0);
+  const scanUniforms = opts?.scanUniforms;
+  const structuralUniforms = opts?.structuralUniforms;
+
+  const cacheKey = [
+    "aniso-metal-v1",
+    spliceInterval.toFixed(2),
+    brushScale.toFixed(1),
+    scanUniforms ? "scan1" : "scan0",
+    structuralUniforms ? "struct1" : "struct0",
+  ].join("-");
+  material.customProgramCacheKey = () => cacheKey;
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uAmSplice = { value: spliceInterval };
+    shader.uniforms.uAmBrushScale = { value: brushScale };
+    if (scanUniforms) {
+      shader.uniforms.uAmScanY = scanUniforms.uScanY;
+      shader.uniforms.uAmScanHalf = scanUniforms.uScanHalfHeight;
+      shader.uniforms.uAmScanStrength = scanUniforms.uScanStrength;
+      shader.uniforms.uAmScanTime = scanUniforms.uScanTime;
+    }
+    if (structuralUniforms) {
+      shader.uniforms.uAmModalDrift = structuralUniforms.uModalDrift;
+      shader.uniforms.uAmWaveOriginY = structuralUniforms.uWaveOriginY;
+      shader.uniforms.uAmWaveAge = structuralUniforms.uWaveAge;
+      shader.uniforms.uAmWaveAmp = structuralUniforms.uWaveAmp;
+    }
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      /* glsl */ `#include <common>
+${structuralUniforms ? "uniform vec2 uAmModalDrift;" : ""}
+varying vec3 vAmWorldPos;
+varying vec3 vAmWorldNormal;`,
+    );
+
+    if (structuralUniforms) {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <project_vertex>",
+        /* glsl */ `vec4 amModalWp = vec4( transformed, 1.0 );
+#ifdef USE_BATCHING
+  amModalWp = batchingMatrix * amModalWp;
+#endif
+#ifdef USE_INSTANCING
+  amModalWp = instanceMatrix * amModalWp;
+#endif
+amModalWp = modelMatrix * amModalWp;
+if (amModalWp.y > 0.05) {
+  float amModeH = clamp(amModalWp.y / 35.0, 0.0, 1.25);
+  amModalWp.xz += uAmModalDrift * (amModeH * amModeH * (1.5 - 0.33 * amModeH));
+}
+vec4 mvPosition = viewMatrix * amModalWp;
+gl_Position = projectionMatrix * mvPosition;`,
+      );
+    }
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <worldpos_vertex>",
+      /* glsl */ `#include <worldpos_vertex>
+vec4 amWp = vec4( transformed, 1.0 );
+vec3 amWn = objectNormal;
+#ifdef USE_BATCHING
+  amWp = batchingMatrix * amWp;
+  amWn = mat3( batchingMatrix ) * amWn;
+#endif
+#ifdef USE_INSTANCING
+  amWp = instanceMatrix * amWp;
+  amWn = mat3( instanceMatrix ) * amWn;
+#endif
+amWp = modelMatrix * amWp;
+${
+  structuralUniforms
+    ? `if (amWp.y > 0.05) {
+  float amModeH2 = clamp(amWp.y / 35.0, 0.0, 1.25);
+  amWp.xz += uAmModalDrift * (amModeH2 * amModeH2 * (1.5 - 0.33 * amModeH2));
+}`
+    : ""
+}
+vAmWorldPos = amWp.xyz;
+vAmWorldNormal = normalize( mat3( modelMatrix ) * amWn );`,
+    );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+uniform float uAmSplice;
+uniform float uAmBrushScale;
+${
+  scanUniforms
+    ? `uniform float uAmScanY;
+uniform float uAmScanHalf;
+uniform float uAmScanStrength;
+uniform float uAmScanTime;`
+    : ""
+}
+${
+  structuralUniforms
+    ? `uniform float uAmWaveOriginY;
+uniform float uAmWaveAge;
+uniform float uAmWaveAmp;`
+    : ""
+}
+varying vec3 vAmWorldPos;
+varying vec3 vAmWorldNormal;
+
+float amHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        /* glsl */ `#include <color_fragment>
+// Extruded brushed grain & bolted structural splice-joint cavity AO
+float amSpliceFy = fract(vAmWorldPos.y / uAmSplice);
+float amSpliceBand = 1.0 - smoothstep(0.0, 0.028, min(amSpliceFy, 1.0 - amSpliceFy));
+float amBrushCoord = (vAmWorldPos.x + vAmWorldPos.z) * uAmBrushScale + vAmWorldPos.y * 3.5;
+float amBrush = 0.94 + 0.12 * fract(sin(floor(amBrushCoord) * 19.31) * 43758.5453);
+diffuseColor.rgb *= amBrush * (1.0 - amSpliceBand * 0.28);`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        /* glsl */ `#include <roughnessmap_fragment>
+float amRBrush = fract(sin(floor(((vAmWorldPos.x - vAmWorldPos.z) * uAmBrushScale) + vAmWorldPos.y * 2.2) * 31.17) * 43758.5453);
+float amRSplice = 1.0 - smoothstep(0.0, 0.028, min(fract(vAmWorldPos.y / uAmSplice), 1.0 - fract(vAmWorldPos.y / uAmSplice)));
+roughnessFactor = clamp(roughnessFactor * mix(0.76, 1.24, amRBrush) + amRSplice * 0.18, 0.08, 0.95);`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        /* glsl */ `#include <emissivemap_fragment>
+vec3 amViewDir = normalize(cameraPosition - vAmWorldPos);
+float amFres = pow(1.0 - max(dot(normalize(vAmWorldNormal), amViewDir), 0.0), 3.2);
+${
+  scanUniforms
+    ? `if (uAmScanStrength > 0.005) {
+  float amScanDist = abs(vAmWorldPos.y - uAmScanY);
+  float amScanBand = 1.0 - smoothstep(uAmScanHalf * 0.55, uAmScanHalf, amScanDist);
+  float amScanLine = 1.0 - smoothstep(0.0, 0.09, amScanDist);
+  float amScanPulse = 0.82 + 0.18 * sin(uAmScanTime * 3.2 + (vAmWorldPos.x + vAmWorldPos.z) * 0.45);
+  totalEmissiveRadiance += vec3(1.22, 0.54, 0.20) * (amScanBand * (0.16 + amFres * 0.45) + amScanLine * 0.95) * amScanPulse * uAmScanStrength;
+}`
+    : ""
+}
+${
+  structuralUniforms
+    ? `if (uAmWaveAmp > 0.005 && uAmWaveAge >= 0.0 && uAmWaveAge < 2.6) {
+  float amWaveFront = abs(vAmWorldPos.y - uAmWaveOriginY) - uAmWaveAge * 28.0;
+  float amWaveEnv = exp(-abs(amWaveFront) * 1.1) * exp(-uAmWaveAge * 1.25) * uAmWaveAmp;
+  totalEmissiveRadiance += vec3(1.38, 0.64, 0.22) * amWaveEnv * (0.45 + amFres * 0.85);
+}`
+    : ""
+}`,
+      );
+  };
+
+  material.needsUpdate = true;
+}
+
+/**
+ * Injects thin-film anti-reflective (AR) monocrystalline silicon wafer dichroic
+ * Fresnel iridescence, silver busbar micro-glints, and drifting cloud-shadow
+ * irradiance across rooftop & MSPV solar arrays.
+ */
+export function applySolarCellOpticalShader(
+  material: THREE.MeshPhysicalMaterial,
+  opts: {
+    uTime: { value: number };
+    structuralUniforms?: StructuralResponseUniforms;
+  },
+): void {
+  const structuralUniforms = opts.structuralUniforms;
+  material.customProgramCacheKey = () =>
+    structuralUniforms ? "solar-optical-v1-struct1" : "solar-optical-v1-struct0";
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSolTime = opts.uTime;
+    if (structuralUniforms) {
+      shader.uniforms.uSolModalDrift = structuralUniforms.uModalDrift;
+    }
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      /* glsl */ `#include <common>
+${structuralUniforms ? "uniform vec2 uSolModalDrift;" : ""}
+varying vec3 vSolWorldPos;
+varying vec3 vSolWorldNormal;`,
+    );
+
+    if (structuralUniforms) {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <project_vertex>",
+        /* glsl */ `vec4 solModalWp = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  solModalWp = instanceMatrix * solModalWp;
+#endif
+solModalWp = modelMatrix * solModalWp;
+if (solModalWp.y > 20.0) {
+  float solModeH = clamp(solModalWp.y / 35.0, 0.0, 1.25);
+  solModalWp.xz += uSolModalDrift * (solModeH * solModeH * (1.5 - 0.33 * solModeH));
+}
+vec4 mvPosition = viewMatrix * solModalWp;
+gl_Position = projectionMatrix * mvPosition;`,
+      );
+    }
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <worldpos_vertex>",
+      /* glsl */ `#include <worldpos_vertex>
+vec4 solWp = modelMatrix * vec4( transformed, 1.0 );
+vSolWorldPos = solWp.xyz;
+vSolWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );`,
+    );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+uniform float uSolTime;
+varying vec3 vSolWorldPos;
+varying vec3 vSolWorldNormal;`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        /* glsl */ `#include <emissivemap_fragment>
+vec3 solView = normalize(cameraPosition - vSolWorldPos);
+float solNdotV = clamp(dot(normalize(vSolWorldNormal), solView), 0.0, 1.0);
+float solFres = pow(1.0 - solNdotV, 2.8);
+// Thin-film SiNx anti-reflective wafer spectral shift (deep sapphire -> cobalt -> violet-gold rim)
+vec3 arSapphire = vec3(0.05, 0.16, 0.42);
+vec3 arViolet = vec3(0.24, 0.14, 0.46);
+vec3 arChampagne = vec3(0.62, 0.48, 0.28);
+vec3 arTint = solFres < 0.45
+  ? mix(arSapphire, arViolet, solFres / 0.45)
+  : mix(arViolet, arChampagne, (solFres - 0.45) / 0.55);
+
+// Subtle drifting cloud-irradiance wave + silver busbar micro-glint
+float cloudSweep = 0.78 + 0.22 * sin(vSolWorldPos.x * 0.16 + vSolWorldPos.z * 0.12 - uSolTime * 0.35);
+float busGrid = step(0.94, fract(vSolWorldPos.x * 4.8)) * pow(1.0 - solNdotV, 4.0);
+totalEmissiveRadiance += (arTint * solFres * 0.34 + vec3(0.85, 0.92, 1.0) * busGrid * 0.28) * cloudSweep;`,
       );
   };
 

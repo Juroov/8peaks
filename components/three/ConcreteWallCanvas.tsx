@@ -413,10 +413,14 @@ const FRAGMENT_SHADER = /* glsl */ `
       1.0
     ));
 
-    // Tactile micro-aggregate normal perturbation for crisp mineral sparkle under raking lamp
+    // Tactile micro-aggregate normal perturbation + exposed quartz/mica crystal facet sparkle
+    vec2 crystalCell = floor(vec2(uv.x * aspect, uv.y) * 190.0);
+    float crystalSeed = hash21(crystalCell);
+    float crystalGlint = step(0.958, crystalSeed) * (1.0 - holeMask) * (1.0 - jointMask);
     float microX = noise2(vec2(uv.x * aspect, uv.y) * 145.0) - 0.5;
     float microY = noise2(vec2(uv.x * aspect, uv.y) * 145.0 + vec2(37.2, 19.4)) - 0.5;
-    N = normalize(N + vec3(microX, microY, 0.0) * 0.14);
+    vec2 crystalTilt = (vec2(hash21(crystalCell + 4.1), hash21(crystalCell + 9.3)) - 0.5) * crystalGlint * 0.65;
+    N = normalize(N + vec3(microX, microY, 0.0) * 0.14 + vec3(crystalTilt, 0.0));
 
     // Concrete base albedo with curing moisture mottling, efflorescence & hairline cracks
     vec3 texAlbedo = texture2D(uAlbedoMap, texUv).rgb;
@@ -435,15 +439,16 @@ const FRAGMENT_SHADER = /* glsl */ `
     baseColor = mix(baseColor, vec3(0.028, 0.030, 0.036), holeMask * 0.86);
     baseColor = mix(baseColor, vec3(0.19, 0.20, 0.22), plugMask * 0.74);
 
-    // Spatially varying PBR roughness
+    // Spatially varying PBR roughness (crystalline quartz flecks catch razor-sharp specular glints)
     float roughness = clamp(
       mix(0.48, 0.78, texRough)
         + jointMask * 0.20
         + crackMask * 0.22
         + holeMask * 0.18
         + (1.0 - moistureMottle) * 0.08
-        - plugMask * 0.36,
-      0.22,
+        - plugMask * 0.36
+        - crystalGlint * 0.34,
+      0.16,
       0.97
     );
     float metalness = plugMask * 0.80;
@@ -524,19 +529,23 @@ const FRAGMENT_SHADER = /* glsl */ `
           float fade = 1.0 - (uKnockAge / 0.9);
           color += vec3(1.9, 0.58, 0.18) * (staticRing * 1.0 + innerGlow) * fade;
         }
-      } else if (uKnockAge < 2.0) {
-        float r1 = uKnockAge * 0.84;
-        float r2 = max(0.0, uKnockAge - 0.09) * 0.62;
+      } else if (uKnockAge < 2.2) {
+        // Dual-mode elastic acoustics: fast P-wave compression lead + dispersive Rayleigh shear-wave train
+        float rP = uKnockAge * 1.28;
+        float r1 = uKnockAge * 0.82;
+        float r2 = max(0.0, uKnockAge - 0.09) * 0.61;
+        float pWave = exp(-pow((dist - rP) * 58.0, 2.0)) * exp(-uKnockAge * 3.1);
         float ring1 = exp(-pow((dist - r1) * 46.0, 2.0));
         float trough = exp(-pow((dist - (r1 - 0.025)) * 36.0, 2.0));
         float ring2 = exp(-pow((dist - r2) * 32.0, 2.0)) * step(0.09, uKnockAge);
+        float rayleighTrain = sin((dist - r1) * 115.0) * exp(-abs(dist - r1) * 18.0) * 0.24;
         float centerFlash = exp(-dist * 13.0) * exp(-uKnockAge * 7.2);
-        float fade = exp(-uKnockAge * 1.9);
+        float fade = exp(-uKnockAge * 1.85);
         // Subtle grazing relief glint traveling along concrete ridges
         float ridgeGlint = (1.0 - clamp(N.z, 0.0, 1.0)) * 2.4;
         vec3 pulseColor = mix(vec3(2.2, 0.64, 0.18), vec3(1.5, 1.05, 0.62), 0.28);
         color *= (1.0 - trough * 0.22 * fade * uKnockStrength);
-        color += pulseColor * (ring1 * (0.9 + ridgeGlint * 0.55) + ring2 * 0.42 + centerFlash * 0.92) * fade * uKnockStrength;
+        color += pulseColor * (pWave * 0.36 + ring1 * (0.9 + ridgeGlint * 0.55) + max(0.0, rayleighTrain) + ring2 * 0.42 + centerFlash * 0.92) * fade * uKnockStrength;
       }
     }
 
